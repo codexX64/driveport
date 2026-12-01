@@ -170,7 +170,7 @@ async function start(){
   if(!ST.setup)return setupView();
   if(!ST.user)return loginView();
   ME=await api("me");
-  
+  if(ME.device){cwd=ME.base||"/";tab="files"}
   shell();
 }
 
@@ -187,7 +187,7 @@ function setupView(){
     try{await api("setup",{user:$("#u").value.trim(),pass:$("#p").value,code:$("#code")?.value.trim()});start()}catch(err){$("#err").textContent=err.message}};
 }
 function loginView(saved){
-  $("#app").innerHTML=`<div class="auth"><h1>${saved?"Verification code":"Sign in"}</h1><p>${saved?"Enter the code from your authenticator app.":"Your NAS, from anywhere."}</p>
+  $("#app").innerHTML=`<div class="auth"><h1>${saved?"Verification code":"Sign in"}</h1><p>${saved?"Enter the code from your authenticator app.":"Your NAS, from anywhere. Sign in with your account or a device login."}</p>
   <form id="f">${saved?`<label class="field"><span>6-digit code</span><input type="text" id="c" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></label>`:`
   <label class="field"><span>Username</span><input type="text" id="u" autocomplete="username" autocapitalize="off" required></label>
   <label class="field"><span>Password</span><input type="password" id="p" autocomplete="current-password" required></label>`}
@@ -199,12 +199,12 @@ function loginView(saved){
 /* ================= shell ================= */
 function shell(){
   $("#app").innerHTML=`<header><div class="bar"><div class="logo">Driveport</div>
-    <nav class="tabs" role="tablist"><button role="tab" data-tab="files">Files</button><button role="tab" data-tab="access">Access</button><button role="tab" data-tab="settings">Settings</button></nav>
+    <nav class="tabs" role="tablist"><button role="tab" data-tab="files">Files</button>${ME.device?"":`<button role="tab" data-tab="access">Access</button><button role="tab" data-tab="settings">Settings</button>`}</nav>
     <div class="user"><span class="who">${esc(ME.user)}</span><button id="logout" title="Sign out" aria-label="Sign out"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l5-5-5-5"/><path d="M15 12H4"/></svg><span class="lbl">Sign out</span></button></div></div></header>
     <div id="notice"></div><main id="main"></main>`;
   $$("[data-tab]").forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render()});
   $("#logout").onclick=async()=>{await api("logout",{}).catch(()=>{});start()};
-  render();updateNotice();
+  render();if(!ME.device)updateNotice();
 }
 function render(){
   $$(".tabs [data-tab]").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===tab));
@@ -227,6 +227,7 @@ function filesView(){
     <div class="selbar hide" id="selbar"><b id="selcount"></b><button class="btn small" id="bdl">Download</button><button class="btn small" id="bmv">Move</button><button class="btn small danger" id="brm">Delete</button></div>
     <div class="dropwrap" id="dw"><table><thead><tr><th class="check"><input type="checkbox" id="all" aria-label="Select all"></th><th><button data-s="name">Name</button></th><th class="num"><button data-s="size">Size</button></th><th class="col-date"><button data-s="mtime">Modified</button></th><th style="width:44px"></th></tr></thead><tbody id="rows"><tr><td colspan="5" class="empty">Loading…</td></tr></tbody></table><div class="dropzone">Drop to upload to this folder</div></div>`;
   $("#q").oninput=drawRows;
+  if(ME.device&&ME.access==="ro"){["#newdir","#upb","#bmv","#brm"].forEach(i=>$(i)?.classList.add("hide"))}
   $("#newdir").onclick=()=>ask("New folder","Folder name","","Create",async v=>{await api("mkdir",{path:cwd,name:v});toast("Folder created");load()});
   $("#upb").onclick=()=>$("#upi").click();
   $("#upi").onchange=e=>{enqueue([...e.target.files].map(f=>({file:f,dir:cwd})));e.target.value=""};
@@ -281,6 +282,8 @@ function dropTarget(el,dest){
     try{await api("move",{items:its,to:dest});toast("Moved");load()}catch(err){toast(err.message)}});
 }
 function itemMenu(x,y,f){
+  const ro=ME.device&&ME.access==="ro";
+  if(ro)return menu(x,y,[[f.dir?"Open":"Preview",()=>openItem(f)],...(f.dir?[]:[["Download",()=>download([f.name])]]),["Copy",()=>moveItems([f.name],true)]]);
   menu(x,y,[[f.dir?"Open":"Preview",()=>openItem(f)],...(f.dir?[]:[["Download",()=>download([f.name])]]),
     ["Rename",()=>ask("Rename","New name",f.name,"Rename",async v=>{if(v===f.name)return;await api("rename",{path:join(cwd,f.name),name:v});toast("Renamed");load()})],
     ["Move",()=>moveItems([f.name])],["Copy",()=>moveItems([f.name],true)],"-",["Delete",()=>removeItems([f.name]),true]]);
@@ -352,7 +355,7 @@ function drawUploads(){
 /* ================= ACCESS ================= */
 const ACC={rw:"Read and write",ro:"Read only",blocked:"Blocked"};
 const RACC={ro:"Read only",hidden:"No access",rw:"Read and write"};
-const davURL=()=>`${location.origin}/dav/${encodeURIComponent(ME.volume)}`;
+const davURL=()=>location.origin;
 const OSN={ios:"iPhone / iPad",android:"Android",mac:"Mac",windows:"Windows",linux:"Linux",autre:"Other"};
 const tsOn=()=>!!(ME.settings.tailscale&&ME.settings.tailscale.enabled),smbOn=()=>tsOn()&&ME.settings.smb!==false,tsHost=()=>(ME.settings.tailscale&&ME.settings.tailscale.host)||"driveport";
 const protoText=d=>[d.proto.webdav&&"WebDAV",d.proto.smb&&"SMB (Tailscale)"].filter(Boolean).join(" + ");
@@ -360,7 +363,7 @@ const plan=(os,base)=>os==="ios"?(smbOn()?(base==="/"?"WebDAV with an app. SMB i
 async function accessView(){
   $("#main").innerHTML=`<section><div class="secthead"><div><h2>Devices</h2><p>Each device gets its own login to mount the drive. You can block one without affecting the others.</p></div><button class="btn primary" id="adddev">Add device</button></div>
     <table><thead><tr><th>Device</th><th>Folder</th><th class="col-login">Login</th><th class="col-seen">Last seen</th><th>Access</th><th style="width:44px"></th></tr></thead><tbody id="devs"><tr><td colspan="6" class="empty">Loading…</td></tr></tbody></table>
-    <p class="muted" style="margin-top:12px;font-size:13px">Drive address: <span class="mono">${esc(davURL())}</span> <button class="btn small" id="copy">Copy</button></p></section>
+    <p class="muted" style="margin-top:12px;font-size:13px">Drive address, the same for every device: <span class="mono">${esc(davURL())}</span> <button class="btn small" id="copy">Copy</button></p></section>
     <section><div class="secthead"><div><h2>Folder restrictions</h2><p>By default, a device has the same access everywhere in its folder. Add a restriction to limit a folder and its subfolders.</p></div><button class="btn" id="addrule">Add restriction</button></div>
     <table><thead><tr><th>Folder</th><th>Device</th><th>Access</th><th style="width:44px"></th></tr></thead><tbody id="rules"></tbody></table></section>`;
   $("#adddev").onclick=()=>addDevice();$("#addrule").onclick=addRule;
@@ -377,7 +380,7 @@ async function drawAccess(){
   $$("[data-m]").forEach(b=>b.onclick=e=>{e.stopPropagation();const d=DV.devices.find(x=>x.id===b.dataset.m),r=b.getBoundingClientRect();menu(r.right-180,r.bottom+4,[
     ["How to connect",()=>creds(d,null,"Connect this device")],
     ["Connections",()=>protoModal(d)],
-    ["New password",()=>confirmBox("New password?",`The old one will stop working: "${esc(d.name)}" will need to reconnect.`,"Regenerate",async()=>{const r=await api("devices/reset",{id:d.id});creds(r.device,r.password,"New password")},false)],
+    ["New password",()=>modal(`<h3>New password for ${esc(d.name)}</h3><p>The old one stops working right away.</p><label class="field"><span>Password</span><input type="text" id="np" placeholder="Leave empty to generate a strong one" maxlength="128" autocapitalize="off" autocomplete="off" spellcheck="false"><small>12 characters minimum.</small></label><div class="err" id="nperr"></div><div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">Change</button></div>`,m=>{m.querySelector("#ok").onclick=async()=>{try{const v=m.querySelector("#np").value;const r=await api("devices/reset",{id:d.id,password:v||undefined});closeModal();creds(r.device,r.password,"New password")}catch(e){m.querySelector("#nperr").textContent=e.message}}})],
     ["Change folder",async()=>{const p=await pickFolder(`Folder for "${d.name}"`,"Choose this folder",d.base||"/");if(p==null)return;try{await api("devices/update",{id:d.id,base:p});toast(p==="/"?"Access to the entire drive":"Folder changed");drawAccess()}catch(e){toast(e.message)}}],
     ["Rename",()=>ask("Rename device","Name",d.name,"Rename",async v=>{await api("devices/update",{id:d.id,name:v});drawAccess()})],
     "-",["Remove",()=>confirmBox(`Remove "${d.name}"?`,"Its login will stop working and the drive disconnects on that device.","Remove",async()=>{await api("devices/delete",{id:d.id});drawAccess()}),true]])});
@@ -388,10 +391,12 @@ async function drawAccess(){
 }
 function addDevice(st){
   st=st||{name:"",os:/iPhone|iPad/.test(navigator.userAgent)?"ios":/Android/.test(navigator.userAgent)?"android":navigator.platform.startsWith("Win")?"windows":/Linux/.test(navigator.platform)?"linux":"mac",access:"rw",base:"/",blocked:[]};
-  const keep=m=>{st.name=m.querySelector("#dn").value;st.os=m.querySelector("#dos").value;st.access=m.querySelector("#da").value};
+  const keep=m=>{st.name=m.querySelector("#dn").value;st.os=m.querySelector("#dos").value;st.access=m.querySelector("#da").value;st.login=m.querySelector("#dl").value;st.pass=m.querySelector("#dp").value};
   const nm=p=>p==="/"?"Entire drive":p;
   modal(`<h3>Add device</h3><p>Driveport creates a login and password just for this device.</p>
     <label class="field"><span>Device name</span><input type="text" id="dn" placeholder="e.g. MacBook, Office PC" maxlength="40" value="${esc(st.name)}"></label>
+    <label class="field"><span>Login</span><input type="text" id="dl" placeholder="Leave empty to use the device name" maxlength="32" autocapitalize="off" autocomplete="off" spellcheck="false" value="${esc(st.login||"")}"></label>
+    <label class="field"><span>Password</span><input type="text" id="dp" placeholder="Leave empty to generate a strong one" maxlength="128" autocapitalize="off" autocomplete="off" spellcheck="false" value="${esc(st.pass||"")}"><small>Your own password: 12 characters minimum.</small></label>
     <label class="field"><span>Device type</span><select id="dos">${["ios","mac","windows","linux","android"].map(k=>`<option value="${k}" ${st.os===k?"selected":""}>${OSN[k]}</option>`).join("")}</select><small id="dplan">${esc(plan(st.os,st.base))}</small></label>
     <div class="field"><span>Accessible folder</span><div class="pickrow"><span class="mono">${esc(nm(st.base))}</span><button class="btn small" id="dbase">Choose</button></div><small>It will only see this folder and its contents.</small></div>
     <label class="field"><span>Access</span><select id="da"><option value="rw" ${st.access==="rw"?"selected":""}>Read and write</option><option value="ro" ${st.access==="ro"?"selected":""}>Read only</option></select></label>
@@ -403,7 +408,7 @@ function addDevice(st){
       if(p!=null){if(p===st.base||(st.base!=="/"&&!p.startsWith(st.base+"/")))toast("Choose a subfolder of the accessible folder.");else if(!st.blocked.includes(p))st.blocked.push(p)}addDevice(st)};
     m.querySelectorAll("[data-unb]").forEach(b=>b.onclick=()=>{keep(m);st.blocked.splice(+b.dataset.unb,1);addDevice(st)});
     m.querySelector("#ok").onclick=async()=>{keep(m);const n=st.name.trim();if(!n)return m.querySelector("#dn").focus();
-      try{const r=await api("devices/create",{name:n,os:st.os,access:st.access,base:st.base});
+      try{const r=await api("devices/create",{name:n,os:st.os,access:st.access,base:st.base,login:(st.login||"").trim()||undefined,password:st.pass||undefined});
         for(const p of st.blocked)await api("rules/save",{path:p,access:"hidden",devices:[r.device.id]});
         closeModal();drawAccess();creds(r.device,r.password,"Device added")}catch(e){m.querySelector("#derr").textContent=e.message}}});
 }
@@ -418,8 +423,8 @@ function creds(d,pw,title){
     else notes.push(`<div class="note"><b>Mac / Linux:</b> connect to <span class="code">smb://${esc(host)}/${esc(share)}</span></div>`);
   }
   if(d.proto.webdav){
-    if(d.os==="ios")notes.push(`<div class="note"><b>iPhone / iPad (WebDAV):</b> the Files app does not support WebDAV. Use a WebDAV app that adds the drive to Files (FE File Explorer, Owlfiles…), or add this page to the Home Screen from Safari.</div>`);
-    else if(d.os==="android")notes.push(`<div class="note"><b>Android:</b> in a file manager with WebDAV support, add a WebDAV server with the address, login and password below.</div>`);
+    if(d.os==="ios")notes.push(`<div class="note"><b>iPhone / iPad:</b> in Safari, open <span class="mono">${esc(location.host)}</span> and sign in with this login and password, then Share → Add to Home Screen: Driveport opens like an app, limited to this device's folder. To see the drive inside the Files app, use a WebDAV app (FE File Explorer, Owlfiles…) with the same address and login.</div>`);
+    else if(d.os==="android")notes.push(`<div class="note"><b>Android:</b> in Chrome, open <span class="mono">${esc(location.host)}</span>, sign in with this login and password, then ⋮ → Add to Home screen. For a drive in your file manager, add a WebDAV server with the same address and login.</div>`);
     else{
       notes.push(`<div class="note"><b>Mac:</b> Finder → Go → Connect to Server, paste the address, then enter the login and password.</div>`);
       notes.push(`<div class="note"><b>Windows${https?"":" (HTTPS required, use your domain)"}:</b> in PowerShell, once as administrator, to allow files larger than 50 MB:

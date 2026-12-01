@@ -270,6 +270,14 @@ async function serveFile(req, res, abs, st, { inline = false, name, who, rel } =
 }
 
 // ================================================================ WEB API
+// device web sessions: same folder and access as the device's drive login
+const DEV_API = new Set(['/logout', '/me', '/list', '/mkdir', '/rename', '/move', '/delete']);
+function sessDev(sess) {
+  if (!sess || !sess.dev) return null;
+  const d = S.devices.find(x => x.id === sess.dev);
+  if (!d || d.access === 'blocked' || !protoOf(d).webdav) { delete SESS[sess.key]; saveSess(); throw E(401, 'not signed in'); }
+  return d;
+}
 function session(req) {
   const tok = cookies(req).dp;
   if (!tok) return null;
@@ -298,6 +306,7 @@ async function devBase(v) {
   return rp;
 }
 const slug = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24) || 'device';
+function checkNewPw(p) { p = String(p); if (p.length < 12 || p.length > 128) throw E(400, 'password: 12 to 128 characters'); if (/^(.)\1+$/.test(p)) throw E(400, 'password too weak'); return p; }
 function genPassword() { const a = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 20; i++) { s += a[crypto.randomInt(a.length)]; if (i % 5 === 4 && i < 19) s += '-'; } return s; }
 async function uniqueName(dir, name) {
   if (!await statOr(path.join(dir, name))) return name;
@@ -333,7 +342,18 @@ async function api(req, res, url) {
     if (!rlCheck('login:' + ip, 8, 900e3)) throw E(429, 'too many attempts, try again in 15 minutes');
     const b = await readJSONBody(req);
     const ok = b.user === S.owner.user && await checkPw(b.pass, S.owner.pw);
-    if (!ok) { rlHit('login:' + ip, 900e3); act('web', 'sign-in refused', ip, 0, false); throw E(401, 'wrong username or password'); }
+    if (!ok) {
+      // a device login also opens the web interface, limited to that device's folder and access
+      const d = S.devices.find(x => x.login === String(b.user || '').trim().toLowerCase());
+      if (d && d.access !== 'blocked' && protoOf(d).webdav && typeof b.pass === 'string' && await checkPw(b.pass, d.pw)) {
+        const tok = rid(32);
+        SESS[sha256(tok)] = { exp: Date.now() + SESSION_DAYS * 864e5, created: Date.now(), ua: String(req.headers['user-agent'] || '').slice(0, 160), ip, dev: d.id };
+        saveSess(); setCookie(req, res, tok, SESSION_DAYS * 86400);
+        act(d.name, 'web sign-in', ip, 0);
+        return send(res, 200, { ok: true });
+      }
+      rlHit('login:' + ip, 900e3); act('web', 'sign-in refused', ip, 0, false); throw E(401, 'wrong username or password');
+    }
     if (S.owner.totp) {
       if (!b.code) return send(res, 200, { needCode: true });
       const c = totpCheck(S.owner.totp, b.code, S.owner.totpLast);
@@ -350,12 +370,15 @@ async function api(req, res, url) {
   // ---------- authenticated
   const sess = session(req);
   if (!sess) throw E(401, 'not signed in');
-  const who = 'web';
+  const dev = sessDev(sess);
+  if (dev && !DEV_API.has(p)) throw E(403, 'not available with a device login');
+  const who = dev ? dev.name : 'web';
+  const need = (rel, lvl) => { if (!dev) return; const a = access(dev, rel); if (a < lvl) throw a === 0 ? E(404, 'not found') : E(403, 'this device has read-only access here'); };
   const b = req.method === 'POST' ? await readJSONBody(req) : null;
   const q = k => url.searchParams.get(k);
   switch (p) {
     case '/logout': delete SESS[sess.key]; saveSess(); setCookie(req, res, '', 0); return send(res, 200, { ok: true });
-    case '/me': return send(res, 200, meJSON(req, sess));
+    case '/me': return send(res, 200, dev ? { user: dev.name, device: true, access: dev.access, base: normRel(dev.base || '/'), root: '/', rootName: S.volume, volume: S.volume, settings: { trash: S.settings.trash, trashDays: S.settings.trashDays }, version: VERSION } : meJSON(req, sess));
     case '/stats': {
       return send(res, 200, { up: RATE.up, down: RATE.down, totals: RATE.totals, live: [...LIVE.values()], disk: await diskInfo() });
     }
@@ -372,11 +395,13 @@ async function api(req, res, url) {
     case '/list': {
       const rel = normRel(q('path') || '/');
       if (isInternal(rel)) throw E(404, 'not found');
+      need(rel, 1);
       const dir = await absPath(rel);
       const ents = await fsp.readdir(dir, { withFileTypes: true });
       const out = [];
       await Promise.all(ents.map(async e => {
         if (isInternal(path.posix.join(rel, e.name))) return;
+        if (dev && access(dev, path.posix.join(rel, e.name)) === 0) return;
         try { const st = await fsp.stat(path.join(dir, e.name)); out.push({ name: e.name, dir: st.isDirectory(), size: st.isDirectory() ? 0 : st.size, mtime: st.mtimeMs }); } catch { }
       }));
       return send(res, 200, { path: rel, items: out });
@@ -384,6 +409,7 @@ async function api(req, res, url) {
     case '/mkdir': {
       const rel = normRel(b.path); const name = b.name;
       if (!validName(name)) throw E(400, 'invalid name');
+      need(path.posix.join(rel, name), 2);
       const abs = path.join(await absPath(rel), name);
       if (await statOr(abs)) throw E(409, 'an item with this name already exists');
       try { await fsp.mkdir(abs); } catch (e) {
@@ -396,6 +422,7 @@ async function api(req, res, url) {
     case '/rename': {
       const rel = normRel(b.path); if (rel === '/') throw E(400, 'impossible');
       if (!validName(b.name)) throw E(400, 'invalid name');
+      need(rel, 2); need(path.posix.join(path.posix.dirname(rel), b.name), 2);
       const abs = await absPath(rel); const dest = path.join(path.dirname(abs), b.name);
       if (await statOr(dest) && dest.toLowerCase() !== abs.toLowerCase()) throw E(409, 'an item with this name already exists');
       await fsp.rename(abs, dest); act(who, 'renamed', rel + ' → ' + b.name);
@@ -407,6 +434,7 @@ async function api(req, res, url) {
       let n = 0;
       for (const f of b.items || []) {
         const rel = normRel(f); if (rel === '/' || within(to, rel)) throw E(400, 'cannot move a folder into itself');
+        need(rel, b.copy ? 1 : 2); need(path.posix.join(to, path.posix.basename(rel)), 2);
         const abs = await absPath(rel);
         const dest = path.join(dirAbs, await uniqueName(dirAbs, path.basename(abs)));
         if (b.copy) await fsp.cp(abs, dest, { recursive: true, errorOnExist: true, force: false });
@@ -418,6 +446,7 @@ async function api(req, res, url) {
     case '/delete': {
       for (const f of b.items || []) {
         const rel = normRel(f); if (rel === '/') throw E(400, 'impossible');
+        need(rel, 2);
         const abs = await absPath(rel); const st = await statOr(abs); if (!st) continue;
         await removePath(abs, rel, who); act(who, S.settings.trash ? 'moved to trash' : 'deleted', rel, st.isDirectory() ? 0 : st.size);
       }
@@ -438,9 +467,14 @@ async function api(req, res, url) {
     case '/devices': return send(res, 200, { devices: S.devices.map(pubDevice), rules: S.rules });
     case '/devices/create': {
       const name = String(b.name || '').trim().slice(0, 40); if (!name) throw E(400, 'give this device a name');
-      let login = slug(name), i = 2; while (S.devices.some(d => d.login === login)) login = slug(name) + '-' + i++;
+      let login;
+      if (b.login) {
+        login = String(b.login).trim().toLowerCase();
+        if (!/^[a-z0-9][a-z0-9._-]{2,31}$/.test(login)) throw E(400, 'login: 3 to 32 characters (letters, digits, . _ -)');
+        if (S.devices.some(d => d.login === login)) throw E(409, 'this login is already used by another device');
+      } else { let i = 2; login = slug(name); while (S.devices.some(d => d.login === login)) login = slug(name) + '-' + i++; }
       const base = await devBase(b.base);
-      const pw = genPassword();
+      const pw = b.password ? checkNewPw(b.password) : genPassword();
       const d = { id: rid(6), name, login, base, os: OSES.includes(b.os) ? b.os : 'autre', access: ['rw', 'ro'].includes(b.access) ? b.access : 'rw', pw: await hashPw(pw), created: Date.now() };
       d.proto = defaultProto(d.os, d); if (d.proto.smb) d.nt = SMB.ntHash(pw);
       S.devices.push(d); save(); act(who, 'device added', name);
@@ -456,7 +490,7 @@ async function api(req, res, url) {
     }
     case '/devices/reset': {
       const d = S.devices.find(x => x.id === b.id); if (!d) throw E(404, 'unknown device');
-      const pw = genPassword(); d.pw = await hashPw(pw); if (protoOf(d).smb) d.nt = SMB.ntHash(pw); else delete d.nt;
+      const pw = b.password ? checkNewPw(b.password) : genPassword(); d.pw = await hashPw(pw); if (protoOf(d).smb) d.nt = SMB.ntHash(pw); else delete d.nt;
       authCache.clear(); save(); act(who, 'password regenerated', d.name);
       return send(res, 200, { device: pubDevice(d), password: pw });
     }
@@ -569,18 +603,21 @@ setInterval(async () => {
 }, 600e3).unref();
 async function upload(req, res, url) {
   if (req.headers['x-dp'] !== '1') throw E(403, 'request refused');
-  if (!session(req)) throw E(401, 'not signed in');
+  const us = session(req); if (!us) throw E(401, 'not signed in');
+  const udev = sessDev(us);
   const q = k => url.searchParams.get(k);
   const id = String(q('id') || '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 40);
   const offset = +q('offset'), total = +q('total');
   if (!id || !Number.isFinite(offset) || !Number.isFinite(total) || offset < 0 || total < 0) throw E(400, 'invalid parameters');
   let u = UPLOADS.get(id);
+  if (u && u.dev !== (udev ? udev.id : null)) throw E(403, 'request refused');
   if (!u) {
     if (offset !== 0) throw E(409, 'unknown upload, start again');
     const rel = normRel(q('path')); const name = q('name');
     if (!validName(name)) throw E(400, 'invalid name');
+    if (udev && access(udev, path.posix.join(rel, name)) < 2) throw E(403, 'this device has read-only access here');
     const dir = await absPath(rel); const st = await statOr(dir); if (!st || !st.isDirectory()) throw E(404, 'folder not found');
-    u = { rel, name, dir, tmp: path.join(dir, `${INTERNAL}-upload-${id}`), total, got: 0, last: Date.now(), tr: track('upload', 'web', path.posix.join(rel, name), total) };
+    u = { rel, name, dir, tmp: path.join(dir, `${INTERNAL}-upload-${id}`), total, got: 0, last: Date.now(), dev: udev ? udev.id : null, tr: track('upload', udev ? udev.name : 'web', path.posix.join(rel, name), total) };
     UPLOADS.set(id, u);
   }
   if (offset !== u.got) throw E(409, `expected offset ${u.got}`);
@@ -594,7 +631,7 @@ async function upload(req, res, url) {
     UPLOADS.delete(id); u.tr.end();
     const final = q('overwrite') === '1' ? u.name : await uniqueName(u.dir, u.name);
     await fsp.rename(u.tmp, path.join(u.dir, final));
-    act('web', 'upload', path.posix.join(u.rel, final), u.total);
+    act(udev ? udev.name : 'web', 'upload', path.posix.join(u.rel, final), u.total);
     return send(res, 200, { done: true, name: final });
   }
   return send(res, 200, { done: false, got: u.got });
@@ -692,8 +729,9 @@ function multi(res, parts) {
   res.writeHead(207, { 'Content-Type': 'application/xml; charset=utf-8', 'Content-Length': Buffer.byteLength(b), DAV: '1, 2' }); res.end(b);
 }
 
-async function dav(req, res, url) {
-  const parts = url.pathname.split('/'); // ['', 'dav', vol, ...]
+async function dav(req, res, url, rootMode) {
+  // rootMode: the drive is served at the site root (https://your-domain), otherwise at /dav/<drive name>
+  const parts = rootMode ? ['', 'dav', S.volume, ...url.pathname.split('/').slice(1)] : url.pathname.split('/'); // ['', 'dav', vol, ...]
   if (req.method === 'OPTIONS') { res.writeHead(200, { DAV: '1, 2', 'MS-Author-Via': 'DAV', Allow: 'OPTIONS, GET, HEAD, PUT, DELETE, MKCOL, COPY, MOVE, PROPFIND, PROPPATCH, LOCK, UNLOCK', 'Content-Length': 0 }); return res.end(); }
   const dev = await davAuth(req);
   if (dev && dev.limited) return send(res, 429, 'too many attempts');
@@ -701,7 +739,7 @@ async function dav(req, res, url) {
   if (dev.access === 'blocked') return send(res, 403, 'device blocked');
   if (!S.root) return send(res, 503, 'no root folder');
   let vol, rel;
-  try { vol = decodeURIComponent(parts[2] || ''); rel = normRel(parts.slice(3).map(decodeURIComponent).join('/')); } catch { return send(res, 400, 'invalid path'); }
+  try { vol = rootMode ? S.volume : decodeURIComponent(parts[2] || ''); rel = normRel(parts.slice(3).map(decodeURIComponent).join('/')); } catch { return send(res, 400, 'invalid path'); }
   const who = dev.name;
   if (!vol) { // /dav: listing that contains the volume
     if (req.method !== 'PROPFIND') return send(res, 405, '');
@@ -710,7 +748,7 @@ async function dav(req, res, url) {
     if (req.headers.depth !== '0') out.push(propXML(`/dav/${encodeURIComponent(S.volume)}/`, S.volume, st, null));
     return multi(res, out);
   }
-  const prefix = '/dav/' + vol;
+  const prefix = rootMode ? '' : '/dav/' + vol;
   const A = access(dev, rel);
   const deny = () => { act(who, 'drive: denied', rel, 0, false, 'read only'); return send(res, 403, 'read-only access'); };
   const junk = isJunk(rel);
@@ -781,7 +819,7 @@ async function dav(req, res, url) {
     }
     case 'MOVE': case 'COPY': {
       let dst;
-      try { const du = new URL(req.headers.destination || '', 'http://x'); const dp = du.pathname.split('/'); if (dp[1] !== 'dav') throw 0; dst = normRel(dp.slice(3).map(decodeURIComponent).join('/')); } catch { return send(res, 502, 'destination outside the drive'); }
+      try { const du = new URL(req.headers.destination || '', 'http://x'); const dp = du.pathname.split('/'); if (rootMode) { if (dp[1] === 'api') throw 0; dst = normRel(dp.slice(1).map(decodeURIComponent).join('/')); } else { if (dp[1] !== 'dav') throw 0; dst = normRel(dp.slice(3).map(decodeURIComponent).join('/')); } } catch { return send(res, 502, 'destination outside the drive'); }
       if (rel === '/' || dst === '/' || dst === rel || within(dst, rel)) return send(res, 403, '');
       if (req.method === 'MOVE' && A < 2) return deny();
       if (access(dev, dst) < 2) return deny();
@@ -830,6 +868,7 @@ async function dav(req, res, url) {
 // ================================================================ server
 let INDEX = null;
 function index() { if (!INDEX || process.env.DEV) INDEX = fs.readFileSync(path.join(PUBLIC, 'index.html')); return INDEX; }
+const DAV_METHODS = new Set(['OPTIONS', 'PROPFIND', 'PROPPATCH', 'MKCOL', 'COPY', 'MOVE', 'LOCK', 'UNLOCK', 'PUT', 'DELETE']);
 const server = http.createServer(async (req, res) => {
   for (const [k, v] of Object.entries(SEC_HEADERS)) res.setHeader(k, v);
   if (isHttps(req)) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
@@ -837,12 +876,15 @@ const server = http.createServer(async (req, res) => {
   try { url = new URL(req.url, 'http://localhost'); } catch { return send(res, 400, 'invalid URL'); }
   try {
     if (url.pathname === '/dav' || url.pathname.startsWith('/dav/')) return await dav(req, res, url);
-    if (req.method === 'OPTIONS') { res.writeHead(200, { DAV: '1, 2', 'MS-Author-Via': 'DAV', 'Content-Length': 0 }); return res.end(); }
+    // the drive also answers at the site root: WebDAV methods, and GET/HEAD from clients that send a drive login
+    if (!url.pathname.startsWith('/api/') && url.pathname !== '/healthz' && (DAV_METHODS.has(req.method) || ((req.method === 'GET' || req.method === 'HEAD') && /^Basic /i.test(req.headers.authorization || '')))) return await dav(req, res, url, true);
     if (url.pathname === '/api/upload' && req.method === 'PUT') return await upload(req, res, url);
     if (url.pathname === '/api/dl') {
-      if (!session(req)) throw E(401, 'not signed in');
+      const ds = session(req); if (!ds) throw E(401, 'not signed in');
+      const ddev = sessDev(ds);
       const rel = normRel(url.searchParams.get('path'));
       if (isInternal(rel)) throw E(404, 'not found');
+      if (ddev && access(ddev, rel) < 1) throw E(404, 'not found');
       const abs = await absPath(rel); const st = await statOr(abs);
       if (!st || st.isDirectory()) throw E(404, 'not found');
       return await serveFile(req, res, abs, st, { inline: url.searchParams.get('inline') === '1', name: path.basename(rel), who: 'web', rel });

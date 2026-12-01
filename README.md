@@ -6,7 +6,8 @@ Node.js, zero dependencies. Works on any NAS or server that runs Docker (UGREEN,
 
 ## Features
 - **Web interface**: browse, upload (files or whole folders, chunked, no size limit), preview, rename, move, copy, delete, trash with automatic purge.
-- **Network drive**: WebDAV at `/dav/<drive name>`, mountable on macOS, Windows and Linux.
+- **One address for everything**: `https://your-domain` opens the web interface in a browser and is also the network drive (WebDAV) for Finder, File Explorer, Linux and WebDAV apps (`/dav/<drive name>` keeps working).
+- **Device logins**: choose your own login and password per device (or let Driveport generate a strong one). The same login signs in to the web interface on a phone, limited to that device's folder and access; add it to the Home Screen and it opens like an app.
 - **Per-device access**: each device gets its own generated login and the most secure connection for its type (WebDAV over HTTPS, or SMB over Tailscale for iPhone and iPad), a folder (the whole NAS or any subfolder), read-only or read-write, and optional blocked subfolders. Revoke one device without touching the others.
 - **Folder restrictions**: read-only, hidden or read-write rules on any folder, enforced by the server.
 - **Security**: scrypt password hashing, optional TOTP two-factor authentication, rate limiting, HttpOnly/SameSite=Strict cookies, no access outside the shared volume (symlinks included), system folders (`docker`, `lost+found`, `@…`, dot folders) never exposed, read-only container without privileges running as the NAS user.
