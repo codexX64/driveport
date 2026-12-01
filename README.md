@@ -7,7 +7,7 @@ Node.js, zero dependencies. Works on any NAS or server that runs Docker (UGREEN,
 ## Features
 - **Web interface**: browse, upload (files or whole folders, chunked, no size limit), preview, rename, move, copy, delete, trash with automatic purge.
 - **Network drive**: WebDAV at `/dav/<drive name>`, mountable on macOS, Windows and Linux.
-- **Per-device access**: each device gets its own generated login, a folder (the whole NAS or any subfolder), read-only or read-write, and optional blocked subfolders. Revoke one device without touching the others.
+- **Per-device access**: each device gets its own generated login and the most secure connection for its type (WebDAV over HTTPS, or SMB over Tailscale for iPhone and iPad), a folder (the whole NAS or any subfolder), read-only or read-write, and optional blocked subfolders. Revoke one device without touching the others.
 - **Folder restrictions**: read-only, hidden or read-write rules on any folder, enforced by the server.
 - **Security**: scrypt password hashing, optional TOTP two-factor authentication, rate limiting, HttpOnly/SameSite=Strict cookies, no access outside the shared volume (symlinks included), system folders (`docker`, `lost+found`, `@…`, dot folders) never exposed, read-only container without privileges running as the NAS user.
 - **Signed updates**: one-click updates from GitHub releases, verified with an ed25519 signature, with automatic rollback if a version fails to start.
@@ -32,6 +32,25 @@ Driveport starts as root only long enough to find the owner of the NAS files, ha
 ### Setup over the Internet
 From the local network, setup needs nothing else. If the first visit comes from the Internet, Driveport asks for the setup code written to `config/SETUP-CODE.txt`; the code disappears once the account exists.
 
+## Connections
+When you add a device, you pick its type and Driveport turns on the most secure connection that works natively on it. You can change it later in **Access > ⋯ > Connections**, and turn options on or off in **Settings > Connections**.
+
+| Device | Default connection |
+|---|---|
+| Mac, Windows, Linux | WebDAV over HTTPS (built into the system) |
+| Android | WebDAV over HTTPS, in a file manager app |
+| iPhone / iPad | SMB over Tailscale when it is on (the Files app only speaks SMB); otherwise WebDAV in an app |
+
+### SMB over Tailscale (optional)
+SMB is never exposed on your local network or the Internet: a Tailscale container joins your tailnet and a Samba container answers only on that interface. SMB3 only, signing required, one login per device.
+
+1. In the Tailscale admin console, create a reusable auth key.
+2. In `.env`, set `TS_AUTHKEY=<key>` and add `tailscale` to `COMPOSE_PROFILES` (for example `COMPOSE_PROFILES=tunnel,tailscale`), then redeploy the project.
+3. In **Settings > Connections**, turn on **Tailscale** and **SMB over Tailscale**.
+4. On the phone, install Tailscale, then connect the Files app to `smb://driveport` (or the name set in `TS_HOSTNAME`).
+
+SMB is offered only to devices limited to a specific folder with no blocked subfolders or restrictions inside it, since Samba cannot enforce Driveport's per-folder rules. Deletions over SMB are permanent (they skip the Driveport trash).
+
 ## Remote access with a Cloudflare Tunnel
 1. In Cloudflare Zero Trust, create a tunnel and copy its token.
 2. Add a public hostname (for example `files.example.com`) pointing to `http://driveport:8080`.
@@ -46,7 +65,7 @@ When you add a device, Driveport shows its address, login and password, with the
 ## Updates
 Driveport checks the GitHub repository set in **Settings > Updates** (or `UPDATE_REPO` in `.env`) every 6 hours. A banner offers new versions; **Install automatically** is off by default.
 
-Each update is downloaded, its signature checked against the key of the installed version, then installed into `config/releases/<version>` and started. If it fails to start 3 times in a row, Driveport rolls back to the previous version. `boot.js` and `compose.yaml` are not updated this way.
+Each update is downloaded, its signature checked against the key of the installed version, then installed into `config/releases/<version>` and started. If it fails to start 3 times in a row, Driveport rolls back to the previous version. `boot.js`, `compose.yaml` and `smb-entry.sh` are not updated this way: redeploy the project when they change.
 
 A private repository needs a fine-grained token limited to it, with **Contents: read-only**.
 
@@ -63,7 +82,8 @@ The script creates a dedicated signing key on first use (`~/.ssh/driveport_relea
 - `app/boot.js`: launcher, starts the installed update or rolls back.
 - `app/updater.js`: signed updates from GitHub releases.
 - `app/release-key.pub`: public key that signs the releases.
-- `compose.yaml`, `.env.example`: container setup.
+- `compose.yaml`, `.env.example`, `smb-entry.sh`: container setup (Driveport, optional Cloudflare Tunnel, optional Tailscale + SMB).
+- `app/smb.js`: Samba configuration written for the optional SMB container.
 - `release.sh`, `bundle.sh`: publish a release, build a NAS upload bundle.
 - `config/` (created on first start): state, sessions, activity log. Back it up.
 

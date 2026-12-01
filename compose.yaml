@@ -40,3 +40,45 @@ services:
       TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
     depends_on: [driveport]
     profiles: [tunnel]
+
+  # optional: SMB over Tailscale (COMPOSE_PROFILES=tailscale and TS_AUTHKEY in .env, then turn it on in Settings).
+  # SMB is only reachable inside your tailnet: no port is opened on the NAS network or on the Internet.
+  tailscale:
+    image: tailscale/tailscale:stable
+    container_name: driveport-tailscale
+    hostname: "${TS_HOSTNAME:-driveport}"
+    restart: unless-stopped
+    environment:
+      TS_AUTHKEY: "${TS_AUTHKEY:-}"
+      TS_HOSTNAME: "${TS_HOSTNAME:-driveport}"
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "false"
+      TS_ACCEPT_DNS: "false"
+    volumes:
+      - ./tailscale:/var/lib/tailscale
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    cap_drop: [ALL]
+    cap_add: [NET_ADMIN, NET_RAW]
+    security_opt: ["no-new-privileges:true"]
+    profiles: [tailscale]
+
+  smb:
+    image: alpine:3.20
+    container_name: driveport-smb
+    network_mode: "service:tailscale"   # shares the Tailscale network only
+    depends_on: [tailscale]
+    restart: unless-stopped
+    command: ["sh", "/entry.sh"]
+    environment:
+      PUID: "${PUID:-}"
+      PGID: "${PGID:-}"
+    volumes:
+      - ./smb-entry.sh:/entry.sh:ro
+      - ./config/smb:/smb:ro
+      - ./config/smb-status:/status
+      - "${NAS_PATH:-/volume1}:/nas"
+    cap_drop: [ALL]
+    cap_add: [CHOWN, FOWNER, SETUID, SETGID, DAC_READ_SEARCH, NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    profiles: [tailscale]
