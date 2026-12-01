@@ -1,0 +1,541 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Driveport</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='7' width='26' height='18' rx='4' fill='%232F6BFF'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#FFFFFF;--soft:#F6F7F9;--line:#E6E8EC;--ink:#111318;--ink2:#5B606B;--ink3:#8A8F99;--accent:#2F6BFF;--accent-soft:#EEF3FF;--danger:#C62828;--ok:#1E7F4F;--ok-soft:#E8F5EE;--warn:#8A5A00;--warn-soft:#FFF4E0;--r:8px;--font:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+@media (prefers-color-scheme:dark){:root{--bg:#15171B;--soft:#1C1F24;--line:#2A2E35;--ink:#ECEDEF;--ink2:#A4A9B3;--ink3:#7C818C;--accent:#6C95FF;--accent-soft:#1F2A44;--danger:#F07B73;--ok:#5CC48C;--ok-soft:#173226;--warn:#E2B04F;--warn-soft:#2E2512}}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.5 var(--font);-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+a{color:var(--accent)}
+.hide{display:none!important}
+.mono{font-family:var(--mono);font-size:13px}
+.muted{color:var(--ink2)}.faint{color:var(--ink3)}
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.bar{max-width:1080px;margin:0 auto;padding:0 24px;height:56px;display:flex;align-items:center;gap:28px}
+.logo{font-weight:600;font-size:15px}
+.tabs{display:flex;gap:4px;height:100%}
+.tabs button{border:0;background:none;padding:0 12px;height:100%;cursor:pointer;color:var(--ink2);font-weight:500;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button:hover{color:var(--ink)}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--accent)}
+.user{margin-left:auto;display:flex;align-items:center;gap:16px;font-size:13px;color:var(--ink2)}
+.user button{border:0;background:none;color:var(--ink2);cursor:pointer;padding:0}
+.user button:hover{color:var(--ink)}
+.notice{background:var(--accent-soft);border-bottom:1px solid var(--line)}
+.notice div{max-width:1080px;margin:0 auto;padding:10px 24px;display:flex;align-items:center;gap:12px;font-size:13.5px}
+.notice b{font-weight:600}
+.notice .spacer{flex:1}
+main{max-width:1080px;margin:0 auto;padding:28px 24px 80px}
+h1{font-size:20px;font-weight:600;margin:0}
+h2{font-size:16px;font-weight:600;margin:0}
+.toolbar{display:flex;align-items:center;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+.spacer{flex:1}
+.btn{height:34px;padding:0 14px;border-radius:var(--r);border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:500;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;color:var(--ink)}
+.btn:hover{background:var(--soft)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{filter:brightness(1.06)}
+.btn.danger{color:var(--danger)}
+.btn.redbg{background:var(--danger);border-color:var(--danger);color:#fff}
+.btn.small{height:28px;padding:0 10px;font-size:13px}
+.btn:disabled{opacity:.5;cursor:default}
+input[type=text],input[type=search],input[type=password],input[type=number],select{height:34px;border:1px solid var(--line);border-radius:var(--r);background:var(--bg);padding:0 10px}
+input[type=search]{width:220px}
+input:focus,select:focus{outline:none;border-color:var(--accent)}
+.crumbs{display:flex;align-items:center;gap:4px;font-size:15px;min-width:0;flex-wrap:wrap}
+.crumbs button{border:0;background:none;padding:2px 4px;border-radius:4px;cursor:pointer;color:var(--ink2)}
+.crumbs button:hover,.crumbs button.drop{color:var(--ink);background:var(--soft)}
+.crumbs button:last-child{color:var(--ink);font-weight:600}
+.crumbs span{color:var(--ink3)}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-weight:500;color:var(--ink3);font-size:13px;padding:8px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+th button{border:0;background:none;padding:0;color:inherit;cursor:pointer;font:inherit}
+th button:hover{color:var(--ink)}
+td{padding:0 12px;height:44px;border-bottom:1px solid var(--line);vertical-align:middle}
+tbody tr:hover{background:var(--soft)}
+tbody tr.sel{background:var(--accent-soft)}
+tbody tr.drop{background:var(--accent-soft);outline:2px solid var(--accent);outline-offset:-2px}
+td.num,th.num{text-align:right;white-space:nowrap}
+td.muted{white-space:nowrap}
+.check{width:36px;padding-right:0}
+input[type=checkbox]{width:16px;height:16px;accent-color:var(--accent);margin:0;vertical-align:middle}
+.fname{display:flex;align-items:center;gap:10px;min-width:0}
+.fname svg{width:18px;height:18px;flex:none;color:var(--ink3)}
+.fname.dir svg{color:var(--accent)}
+.fname a{color:inherit;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+.fname.dir a{font-weight:500}
+.fname a:hover{text-decoration:underline}
+.more{width:30px;height:30px;border:0;background:none;border-radius:6px;cursor:pointer;color:var(--ink3);font-size:18px;line-height:1}
+.more:hover{background:var(--line);color:var(--ink)}
+.empty{padding:40px 12px;text-align:center;color:var(--ink3)}
+.dropwrap{position:relative}
+.dropzone{position:absolute;inset:0;display:none;place-items:center;border:2px dashed var(--accent);border-radius:var(--r);background:color-mix(in srgb,var(--accent-soft) 85%,transparent);color:var(--accent);font-weight:600;z-index:2}
+.dropwrap.over .dropzone{display:grid}
+.selbar{display:flex;align-items:center;gap:8px;padding:8px 12px;margin-bottom:12px;border-radius:var(--r);background:var(--accent-soft)}
+.selbar b{font-weight:600;margin-right:auto}
+.pill{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:500;background:var(--soft);color:var(--ink2)}
+.pill.ok{background:var(--ok-soft);color:var(--ok)}.pill.warn{background:var(--warn-soft);color:var(--warn)}
+section+section{margin-top:40px}
+.secthead{display:flex;align-items:flex-end;gap:12px;margin-bottom:12px}
+.secthead>div{flex:1}
+.secthead p{color:var(--ink2);margin:2px 0 0;font-size:13px}
+td select{height:30px}
+.menu{position:fixed;z-index:20;min-width:170px;padding:4px;background:var(--bg);border:1px solid var(--line);border-radius:var(--r);box-shadow:0 8px 24px rgba(0,0,0,.12)}
+.menu button{display:block;width:100%;text-align:left;border:0;background:none;padding:7px 10px;border-radius:5px;cursor:pointer}
+.menu button:hover{background:var(--soft)}
+.menu button.danger{color:var(--danger)}
+.menu hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+.overlay{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.35);display:grid;place-items:center;padding:16px}
+.modal{width:min(480px,100%);max-height:calc(100vh - 32px);overflow:auto;background:var(--bg);border-radius:10px;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.modal h3{margin:0 0 4px;font-size:16px;font-weight:600}
+.modal>p{margin:0 0 14px;color:var(--ink2)}
+.field{display:block;margin-bottom:12px}
+.field>span{display:block;font-size:13px;font-weight:500;margin-bottom:4px}
+.field small{display:block;font-size:12.5px;color:var(--ink3);margin-top:4px}
+.field input,.field select{width:100%}
+.actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+.cred{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:var(--r);background:var(--soft);margin-bottom:8px}
+.cred span{flex:1;word-break:break-all}
+.cred small{color:var(--ink3);width:90px;flex:none}
+.note{font-size:13px;color:var(--ink2);background:var(--soft);border-radius:var(--r);padding:10px 12px;margin-top:12px;word-break:break-word}
+.code{display:block;font-family:var(--mono);font-size:12px;background:var(--soft);border-radius:var(--r);padding:8px 10px;margin-top:6px;white-space:pre-wrap;word-break:break-all;user-select:all}
+.err{color:var(--danger);font-size:13px;min-height:18px;margin-top:6px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:40;background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:var(--r);font-size:13px}
+.picker{border:1px solid var(--line);border-radius:var(--r);max-height:280px;overflow:auto;margin-top:8px}
+.picker button{display:flex;align-items:center;gap:8px;width:100%;border:0;border-bottom:1px solid var(--line);background:none;padding:8px 10px;cursor:pointer;text-align:left}
+.picker button:last-child{border-bottom:0}
+.picker button:hover{background:var(--soft)}
+.picker svg{width:16px;height:16px;color:var(--accent);flex:none}
+.uploads{position:fixed;right:16px;bottom:16px;z-index:15;width:320px;background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.12);overflow:hidden}
+.uploads .uh{display:flex;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);font-weight:600;font-size:13px}
+.uploads .ul{max-height:220px;overflow:auto}
+.up1{padding:8px 12px;border-bottom:1px solid var(--line);font-size:13px}
+.up1:last-child{border-bottom:0}
+.bar2{height:3px;background:var(--line);border-radius:2px;overflow:hidden;margin-top:5px}
+.bar2 i{display:block;height:100%;background:var(--accent)}
+.viewer{position:fixed;inset:0;z-index:35;background:rgba(0,0,0,.88);display:flex;flex-direction:column}
+.viewer .vt{display:flex;align-items:center;gap:10px;padding:10px 16px;color:#fff}
+.viewer .vt b{flex:1;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.viewer .vt .btn{background:#2A2E35;border-color:#2A2E35;color:#fff}
+.viewer .vb{flex:1;min-height:0;display:grid;place-items:center;padding:0 16px 16px}
+.viewer img,.viewer video{max-width:100%;max-height:100%}
+.viewer iframe{width:100%;height:100%;border:0;background:#fff;border-radius:6px}
+.viewer pre{width:100%;height:100%;overflow:auto;margin:0;padding:16px;background:#15171B;color:#ECEDEF;border-radius:6px;font:13px/1.5 var(--mono);white-space:pre-wrap}
+.settings{max-width:680px}
+.srow{display:flex;align-items:center;gap:16px;padding:14px 0;border-bottom:1px solid var(--line)}
+.srow:last-child{border-bottom:0}
+.srow>div:first-child{flex:1;min-width:0}
+.srow .t{font-weight:500}
+.srow .d{font-size:13px;color:var(--ink2);margin-top:2px}
+.box{border:1px solid var(--line);border-radius:10px;padding:4px 16px;margin-top:10px}
+.auth{max-width:380px;margin:12vh auto 0;padding:0 20px}
+.auth h1{margin-bottom:6px}
+.auth>p{color:var(--ink2);margin:0 0 20px}
+.auth .btn{width:100%;height:38px;margin-top:4px}
+@media (max-width:700px){.bar{gap:14px;padding:0 14px}.user .who{display:none}main{padding:20px 14px 60px}input[type=search]{width:100%;order:9}.col-date,.col-seen,.col-login{display:none}.uploads{left:12px;right:12px;width:auto}}
+.pickrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px}.pickrow .mono{font-size:13px;font-weight:400;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+"use strict";
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt=n=>{n=+n||0;const u=["B","KB","MB","GB","TB"];let i=0;while(n>=1000&&i<4){n/=1000;i++}return (i?n.toFixed(n<10?1:0):n)+" "+u[i]};
+const fdate=t=>{const d=new Date(t),now=new Date();if(d.toDateString()===now.toDateString())return"Today, "+d.toLocaleTimeString(undefined,{hour:"2-digit",minute:"2-digit"});return d.toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"})};
+const ago=t=>{if(!t)return"Never";const s=(Date.now()-t)/1000;if(s<60)return"Just now";if(s<3600)return`${Math.floor(s/60)} min ago`;if(s<86400)return`${Math.floor(s/3600)} h ago`;return fdate(t)};
+async function api(p,body){
+  const r=await fetch("/api/"+p,{method:body?"POST":"GET",headers:{"x-dp":"1","Content-Type":"application/json"},body:body?JSON.stringify(body):undefined,credentials:"same-origin"});
+  const j=await r.json().catch(()=>({error:"unreadable response ("+r.status+")"}));
+  if(r.status===401&&!["login","setup"].includes(p)){start();throw new Error(j.error||"not signed in")}
+  if(!r.ok||j.error)throw new Error(j.error||"error "+r.status);
+  return j;
+}
+function toast(t){const d=document.createElement("div");d.className="toast";d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2400)}
+const ICON={dir:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2h8.4A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg>',file:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/></svg>'};
+
+/* ================= startup ================= */
+let ST=null,ME=null,tab="files";
+async function start(){
+  try{ST=await api("status")}catch(e){$("#app").innerHTML=`<div class="auth"><h1>NAS unreachable</h1><p>${esc(e.message)}</p></div>`;return}
+  if(!ST.setup)return setupView();
+  if(!ST.user)return loginView();
+  ME=await api("me");
+  
+  shell();
+}
+
+/* ================= setup / sign-in ================= */
+function setupView(){
+  $("#app").innerHTML=`<div class="auth"><h1>Set up Driveport</h1><p>Create the account that will manage files and access.</p>
+  <form id="f">${ST.needSetupCode?`<label class="field"><span>Setup code</span><input type="text" id="code" inputmode="numeric" maxlength="6" required><small>You are connecting over the Internet: the code is in config/SETUP-CODE.txt on the NAS.</small></label>`:""}
+  <label class="field"><span>Username</span><input type="text" id="u" autocomplete="username" autocapitalize="off" required minlength="3"></label>
+  <label class="field"><span>Password</span><input type="password" id="p" autocomplete="new-password" required minlength="12"><small>At least 12 characters.</small></label>
+  <label class="field"><span>Confirm password</span><input type="password" id="p2" autocomplete="new-password" required></label>
+  <button class="btn primary">Create account</button><div class="err" id="err"></div></form></div>`;
+  $("#u").focus();
+  $("#f").onsubmit=async e=>{e.preventDefault();if($("#p").value!==$("#p2").value)return $("#err").textContent="The passwords do not match.";
+    try{await api("setup",{user:$("#u").value.trim(),pass:$("#p").value,code:$("#code")?.value.trim()});start()}catch(err){$("#err").textContent=err.message}};
+}
+function loginView(saved){
+  $("#app").innerHTML=`<div class="auth"><h1>${saved?"Verification code":"Sign in"}</h1><p>${saved?"Enter the code from your authenticator app.":"Your NAS, from anywhere."}</p>
+  <form id="f">${saved?`<label class="field"><span>6-digit code</span><input type="text" id="c" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></label>`:`
+  <label class="field"><span>Username</span><input type="text" id="u" autocomplete="username" autocapitalize="off" required></label>
+  <label class="field"><span>Password</span><input type="password" id="p" autocomplete="current-password" required></label>`}
+  <button class="btn primary">${saved?"Verify":"Sign in"}</button><div class="err" id="err"></div></form></div>`;
+  (saved?$("#c"):$("#u")).focus();
+  $("#f").onsubmit=async e=>{e.preventDefault();const b=saved||{user:$("#u").value.trim(),pass:$("#p").value};if(saved)b.code=$("#c").value.trim();
+    try{const r=await api("login",b);if(r.needCode)return loginView(b);start()}catch(err){$("#err").textContent=err.message}};
+}
+/* ================= shell ================= */
+function shell(){
+  $("#app").innerHTML=`<header><div class="bar"><div class="logo">Driveport</div>
+    <nav class="tabs" role="tablist"><button role="tab" data-tab="files">Files</button><button role="tab" data-tab="access">Access</button></nav>
+    <div class="user"><span class="who">${esc(ME.user)}</span><button data-tab="settings">Settings</button><button id="logout">Sign out</button></div></div></header>
+    <div id="notice"></div><main id="main"></main>`;
+  $$("[data-tab]").forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render()});
+  $("#logout").onclick=async()=>{await api("logout",{}).catch(()=>{});start()};
+  render();updateNotice();
+}
+function render(){
+  $$(".tabs [data-tab]").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===tab));
+  closeMenu();({files:filesView,access:accessView,settings:settingsView})[tab]();
+}
+async function updateNotice(){
+  try{const u=await api("update");const n=$("#notice");if(!n)return;
+    n.innerHTML=u.latest&&u.latest.newer&&u.latest.ok&&!u.latest.failed?`<div class="notice"><div><b>Driveport ${esc(u.latest.version)} is available.</b><span class="muted">You have ${esc(u.current)}.</span><span class="spacer"></span><button class="btn small" id="nsee">View</button><button class="btn small primary" id="ngo">Update</button></div></div>`:"";
+    $("#nsee")?.addEventListener("click",()=>{tab="settings";render()});$("#ngo")?.addEventListener("click",()=>doUpdate(u));
+  }catch(e){}
+}
+
+/* ================= FILES ================= */
+let cwd="/",items=[],sel=new Set(),sortK="name",sortAsc=true;
+const join=(a,b)=>(a==="/"?"":a)+"/"+b;
+function filesView(){
+  $("#main").innerHTML=`<div class="toolbar"><div class="crumbs" id="crumbs"></div><div class="spacer"></div>
+    <input type="search" id="q" placeholder="Search this folder" aria-label="Search">
+    <button class="btn" id="newdir">New folder</button><button class="btn primary" id="upb">Upload</button><input type="file" id="upi" multiple hidden></div>
+    <div class="selbar hide" id="selbar"><b id="selcount"></b><button class="btn small" id="bdl">Download</button><button class="btn small" id="bmv">Move</button><button class="btn small danger" id="brm">Delete</button></div>
+    <div class="dropwrap" id="dw"><table><thead><tr><th class="check"><input type="checkbox" id="all" aria-label="Select all"></th><th><button data-s="name">Name</button></th><th class="num"><button data-s="size">Size</button></th><th class="col-date"><button data-s="mtime">Modified</button></th><th style="width:44px"></th></tr></thead><tbody id="rows"><tr><td colspan="5" class="empty">Loading…</td></tr></tbody></table><div class="dropzone">Drop to upload to this folder</div></div>`;
+  $("#q").oninput=drawRows;
+  $("#newdir").onclick=()=>ask("New folder","Folder name","","Create",async v=>{await api("mkdir",{path:cwd,name:v});toast("Folder created");load()});
+  $("#upb").onclick=()=>$("#upi").click();
+  $("#upi").onchange=e=>{enqueue([...e.target.files].map(f=>({file:f,dir:cwd})));e.target.value=""};
+  $("#all").onchange=e=>{sel=e.target.checked?new Set(visible().map(f=>f.name)):new Set();drawRows()};
+  $("#bdl").onclick=()=>download([...sel]);$("#bmv").onclick=()=>moveItems([...sel]);$("#brm").onclick=()=>removeItems([...sel]);
+  $$("th [data-s]").forEach(b=>b.onclick=()=>{if(sortK===b.dataset.s)sortAsc=!sortAsc;else{sortK=b.dataset.s;sortAsc=b.dataset.s==="name"}drawRows()});
+  const dw=$("#dw");
+  dw.addEventListener("dragover",e=>{if(e.dataTransfer.types.includes("Files")){e.preventDefault();dw.classList.add("over")}});
+  dw.addEventListener("dragleave",e=>{if(!dw.contains(e.relatedTarget))dw.classList.remove("over")});
+  dw.addEventListener("drop",e=>{if(!e.dataTransfer.types.includes("Files"))return;e.preventDefault();dw.classList.remove("over");dropFiles(e.dataTransfer,cwd)});
+  load();
+}
+async function load(){
+  try{items=(await api("list?path="+encodeURIComponent(cwd))).items}catch(e){if(cwd!=="/"){cwd="/";return load()}$("#rows").innerHTML=`<tr><td colspan="5" class="empty">${esc(e.message)}</td></tr>`;return}
+  sel.clear();drawCrumbs();drawRows();
+}
+function drawCrumbs(){
+  const segs=cwd.split("/").filter(Boolean);
+  $("#crumbs").innerHTML=`<button data-p="/">${esc(ME.rootName)}</button>`+segs.map((s,i)=>`<span>/</span><button data-p="/${segs.slice(0,i+1).map(encodeURIComponent).join("/")}">${esc(s)}</button>`).join("");
+  $$("#crumbs button").forEach(b=>{const p=decodeURIComponent(b.dataset.p);b.onclick=()=>{cwd=p;load()};dropTarget(b,p)});
+}
+function visible(){
+  const q=($("#q")?.value||"").toLowerCase(),a=sortAsc?1:-1;
+  return items.filter(f=>f.name.toLowerCase().includes(q)).sort((x,y)=>(y.dir-x.dir)||(sortK==="name"?x.name.localeCompare(y.name,undefined,{numeric:true}):(x[sortK]-y[sortK]))*a);
+}
+function drawRows(){
+  const list=visible(),q=$("#q").value;
+  $("#rows").innerHTML=list.length?list.map(f=>`<tr class="${sel.has(f.name)?"sel":""}" data-n="${esc(f.name)}" draggable="true">
+    <td class="check"><input type="checkbox" ${sel.has(f.name)?"checked":""} aria-label="Select"></td>
+    <td><div class="fname ${f.dir?"dir":""}">${f.dir?ICON.dir:ICON.file}<a>${esc(f.name)}</a></div></td>
+    <td class="num muted">${f.dir?"—":fmt(f.size)}</td><td class="muted col-date">${fdate(f.mtime)}</td>
+    <td><button class="more" aria-label="Actions">⋯</button></td></tr>`).join("")
+    :`<tr><td colspan="5" class="empty">${q?"No results.":"This folder is empty. Click Upload or drop files here."}</td></tr>`;
+  $$("#rows tr[data-n]").forEach(tr=>{
+    const n=tr.dataset.n,f=items.find(x=>x.name===n);
+    tr.querySelector("input").onchange=e=>{e.target.checked?sel.add(n):sel.delete(n);drawRows()};
+    tr.querySelector("a").onclick=()=>openItem(f);
+    tr.querySelector(".more").onclick=e=>{e.stopPropagation();const r=e.currentTarget.getBoundingClientRect();itemMenu(r.right-180,r.bottom+4,f)};
+    tr.oncontextmenu=e=>{e.preventDefault();itemMenu(e.clientX,e.clientY,f)};
+    tr.ondragstart=e=>{const names=sel.has(n)?[...sel]:[n];e.dataTransfer.setData("application/x-dp",JSON.stringify(names.map(x=>join(cwd,x))))};
+    if(f.dir)dropTarget(tr,join(cwd,n));
+  });
+  $("#all").checked=list.length>0&&list.every(f=>sel.has(f.name));
+  $("#selbar").classList.toggle("hide",!sel.size);$("#selcount").textContent=sel.size>1?`${sel.size} items selected`:"1 item selected";
+}
+function dropTarget(el,dest){
+  el.addEventListener("dragover",e=>{if(e.dataTransfer.types.includes("application/x-dp")||e.dataTransfer.types.includes("Files")){e.preventDefault();e.stopPropagation();el.classList.add("drop")}});
+  el.addEventListener("dragleave",()=>el.classList.remove("drop"));
+  el.addEventListener("drop",async e=>{el.classList.remove("drop");$("#dw")?.classList.remove("over");e.preventDefault();e.stopPropagation();
+    if(e.dataTransfer.types.includes("Files"))return dropFiles(e.dataTransfer,dest);
+    const its=JSON.parse(e.dataTransfer.getData("application/x-dp")||"[]").filter(p=>p!==dest&&!dest.startsWith(p+"/"));if(!its.length)return;
+    try{await api("move",{items:its,to:dest});toast("Moved");load()}catch(err){toast(err.message)}});
+}
+function itemMenu(x,y,f){
+  menu(x,y,[[f.dir?"Open":"Preview",()=>openItem(f)],...(f.dir?[]:[["Download",()=>download([f.name])]]),
+    ["Rename",()=>ask("Rename","New name",f.name,"Rename",async v=>{if(v===f.name)return;await api("rename",{path:join(cwd,f.name),name:v});toast("Renamed");load()})],
+    ["Move",()=>moveItems([f.name])],["Copy",()=>moveItems([f.name],true)],"-",["Delete",()=>removeItems([f.name]),true]]);
+}
+const dlURL=(p,inline)=>"/api/dl?path="+encodeURIComponent(p)+(inline?"&inline=1":"");
+function download(names){
+  const files=names.map(n=>items.find(i=>i.name===n)).filter(f=>f&&!f.dir);
+  if(!files.length)return toast("To download a whole folder, use the mounted drive.");
+  files.forEach((f,i)=>setTimeout(()=>{const a=document.createElement("a");a.href=dlURL(join(cwd,f.name));a.download=f.name;document.body.appendChild(a);a.click();a.remove()},i*400));
+}
+async function moveItems(names,copy){
+  const dest=await pickFolder(copy?"Copy to":"Move to",copy?"Copy here":"Move here");if(dest==null||(!copy&&dest===cwd))return;
+  try{await api("move",{items:names.map(n=>join(cwd,n)),to:dest,copy:!!copy});toast(copy?"Copied":"Moved");load()}catch(e){toast(e.message)}
+}
+function removeItems(names){
+  const n=names.length;
+  confirmBox(n>1?`Delete ${n} items?`:`Delete "${names[0]}"?`,ME.settings.trash?`${n>1?"They go":"It goes"} to the trash for ${ME.settings.trashDays} days.`:"This cannot be undone.","Delete",async()=>{
+    try{await api("delete",{items:names.map(x=>join(cwd,x))});toast("Deleted");load()}catch(e){toast(e.message)}});
+}
+const KIND={img:"jpg jpeg png gif webp svg avif",vid:"mp4 webm mov m4v",aud:"mp3 m4a wav flac ogg",pdf:"pdf",txt:"txt md json csv log js py sh yml yaml xml ini conf"};
+const kindOf=n=>{const e=n.includes(".")?n.split(".").pop().toLowerCase():"";for(const k in KIND)if(KIND[k].split(" ").includes(e))return k;return""};
+function openItem(f){
+  if(f.dir){cwd=join(cwd,f.name);return load()}
+  const p=join(cwd,f.name),k=kindOf(f.name),u=dlURL(p,true);
+  const v=document.createElement("div");v.className="viewer";
+  v.innerHTML=`<div class="vt"><b>${esc(f.name)}</b><a class="btn small" href="${dlURL(p)}" download>Download</a><button class="btn small" data-x>Close</button></div><div class="vb">${
+    k==="img"?`<img src="${u}" alt="">`:k==="vid"?`<video src="${u}" controls autoplay></video>`:k==="aud"?`<audio src="${u}" controls autoplay></audio>`:k==="pdf"?`<iframe src="${u}" title="Preview"></iframe>`:k==="txt"?`<pre>Loading…</pre>`:`<p style="color:#fff">No preview for this file type.</p>`}</div>`;
+  document.body.appendChild(v);v.querySelector("[data-x]").onclick=()=>v.remove();
+  if(k==="txt")fetch(u,{headers:{Range:"bytes=0-262143"}}).then(r=>r.text()).then(t=>{const pre=v.querySelector("pre");if(pre)pre.textContent=t});
+}
+async function dropFiles(dt,dest){
+  const ents=[...dt.items].map(i=>i.webkitGetAsEntry&&i.webkitGetAsEntry()).filter(Boolean);
+  if(!ents.length)return enqueue([...dt.files].map(f=>({file:f,dir:dest})));
+  const jobs=[];
+  const walk=async(en,dir)=>{
+    if(en.isFile){jobs.push({file:await new Promise((r,j)=>en.file(r,j)),dir});return}
+    try{await api("mkdir",{path:dir,name:en.name})}catch(e){if(!/already exists/.test(e.message))throw e}
+    const rd=en.createReader();let b;do{b=await new Promise((r,j)=>rd.readEntries(r,j));for(const x of b)await walk(x,join(dir,en.name))}while(b.length)};
+  try{for(const en of ents)await walk(en,dest)}catch(e){toast(e.message)}
+  enqueue(jobs);if(!jobs.length)load();
+}
+/* uploads in 16 MB chunks (stays under Cloudflare's 100 MB request limit) */
+const UP={list:[],q:[],active:0},CHUNK=16*1024*1024;
+function enqueue(jobs){if(!jobs.length)return;jobs.forEach(j=>{j.state="queued";j.done=0;UP.list.push(j);UP.q.push(j)});drawUploads();pump()}
+function pump(){while(UP.active<2&&UP.q.length){const j=UP.q.shift();UP.active++;sendFile(j).finally(()=>{UP.active--;drawUploads();pump();if(!UP.active&&!UP.q.length&&tab==="files")load()})}}
+async function sendFile(j){
+  j.state="sending";const id=[...crypto.getRandomValues(new Uint32Array(3))].join("");const f=j.file;
+  try{
+    if(!f.size)await putChunk(j,id,new Blob([]),0);
+    for(let off=0;off<f.size;off+=CHUNK)await putChunk(j,id,f.slice(off,off+CHUNK),off);
+    j.state="ok";
+  }catch(e){j.state="error";j.err=e.message}
+}
+function putChunk(j,id,blob,off){return new Promise((res,rej)=>{const x=new XMLHttpRequest();
+  x.open("PUT",`/api/upload?path=${encodeURIComponent(j.dir)}&name=${encodeURIComponent(j.file.name)}&id=${id}&offset=${off}&total=${j.file.size}`);x.setRequestHeader("x-dp","1");
+  x.upload.onprogress=e=>{j.done=off+e.loaded;drawUploadsSoon()};
+  x.onload=()=>{let r={};try{r=JSON.parse(x.responseText)}catch(e){}x.status<300?res(r):rej(new Error(r.error||"error "+x.status))};
+  x.onerror=()=>rej(new Error("connection lost"));x.send(blob)})}
+let upT=0;const drawUploadsSoon=()=>{if(!upT)upT=setTimeout(()=>{upT=0;drawUploads()},250)};
+function drawUploads(){
+  let b=$(".uploads");if(!UP.list.length){b&&b.remove();return}
+  if(!b){b=document.createElement("div");b.className="uploads";document.body.appendChild(b)}
+  const pend=UP.list.filter(j=>j.state==="sending"||j.state==="queued").length,errs=UP.list.filter(j=>j.state==="error").length;
+  b.innerHTML=`<div class="uh"><span style="flex:1">${pend?`Uploading (${pend})`:errs?`${errs} upload${errs>1?"s":""} failed`:"Upload complete"}</span><button class="more" data-x aria-label="Close">×</button></div>
+    <div class="ul">${UP.list.slice(-20).reverse().map(j=>`<div class="up1"><div style="display:flex;gap:8px"><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(j.file.name)}</span><span class="faint">${j.state==="ok"?"Done":j.state==="error"?"Failed":fmt(j.file.size)}</span></div>${j.state==="error"?`<div style="color:var(--danger);font-size:12px">${esc(j.err)}</div>`:j.state!=="ok"?`<div class="bar2"><i style="width:${j.file.size?j.done/j.file.size*100:0}%"></i></div>`:""}</div>`).join("")}</div>`;
+  b.querySelector("[data-x]").onclick=()=>{UP.list=UP.list.filter(j=>j.state==="sending"||j.state==="queued");drawUploads()};
+}
+
+/* ================= ACCESS ================= */
+const ACC={rw:"Read and write",ro:"Read only",blocked:"Blocked"};
+const RACC={ro:"Read only",hidden:"No access",rw:"Read and write"};
+const davURL=()=>`${location.origin}/dav/${encodeURIComponent(ME.volume)}`;
+async function accessView(){
+  $("#main").innerHTML=`<section><div class="secthead"><div><h2>Devices</h2><p>Each device gets its own login to mount the drive. You can block one without affecting the others.</p></div><button class="btn primary" id="adddev">Add device</button></div>
+    <table><thead><tr><th>Device</th><th>Folder</th><th class="col-login">Login</th><th class="col-seen">Last seen</th><th>Access</th><th style="width:44px"></th></tr></thead><tbody id="devs"><tr><td colspan="6" class="empty">Loading…</td></tr></tbody></table>
+    <p class="muted" style="margin-top:12px;font-size:13px">Drive address: <span class="mono">${esc(davURL())}</span> <button class="btn small" id="copy">Copy</button></p></section>
+    <section><div class="secthead"><div><h2>Folder restrictions</h2><p>By default, a device has the same access everywhere in its folder. Add a restriction to limit a folder and its subfolders.</p></div><button class="btn" id="addrule">Add restriction</button></div>
+    <table><thead><tr><th>Folder</th><th>Device</th><th>Access</th><th style="width:44px"></th></tr></thead><tbody id="rules"></tbody></table></section>`;
+  $("#adddev").onclick=()=>addDevice();$("#addrule").onclick=addRule;
+  $("#copy").onclick=()=>navigator.clipboard.writeText(davURL()).then(()=>toast("Address copied"));
+  drawAccess();
+}
+let DV={devices:[],rules:[]};
+async function drawAccess(){
+  try{DV=await api("devices")}catch(e){return}
+  $("#devs").innerHTML=DV.devices.length?DV.devices.map(d=>`<tr><td>${esc(d.name)}</td><td class="mono">${d.base&&d.base!=="/"?esc(d.base):`<span class="muted">Entire drive</span>`}</td><td class="mono col-login">${esc(d.login)}</td><td class="muted col-seen">${ago(d.lastSeen)}</td>
+    <td><select data-dev="${d.id}" aria-label="Access for ${esc(d.name)}">${Object.entries(ACC).map(([k,t])=>`<option value="${k}" ${d.access===k?"selected":""}>${t}</option>`).join("")}</select></td>
+    <td><button class="more" data-m="${d.id}" aria-label="Actions">⋯</button></td></tr>`).join(""):`<tr><td colspan="6" class="empty">No devices yet. Add one to mount the drive in Finder or File Explorer.</td></tr>`;
+  $$("[data-dev]").forEach(s=>s.onchange=async()=>{try{await api("devices/update",{id:s.dataset.dev,access:s.value});toast("Access updated")}catch(e){toast(e.message)}});
+  $$("[data-m]").forEach(b=>b.onclick=e=>{e.stopPropagation();const d=DV.devices.find(x=>x.id===b.dataset.m),r=b.getBoundingClientRect();menu(r.right-180,r.bottom+4,[
+    ["How to mount the drive",()=>creds(d,null,"Mount the drive")],
+    ["New password",()=>confirmBox("New password?",`The old one will stop working: "${esc(d.name)}" will need to reconnect.`,"Regenerate",async()=>{const r=await api("devices/reset",{id:d.id});creds(r.device,r.password,"New password")},false)],
+    ["Change folder",async()=>{const p=await pickFolder(`Folder for "${d.name}"`,"Choose this folder",d.base||"/");if(p==null)return;try{await api("devices/update",{id:d.id,base:p});toast(p==="/"?"Access to the entire drive":"Folder changed");drawAccess()}catch(e){toast(e.message)}}],
+    ["Rename",()=>ask("Rename device","Name",d.name,"Rename",async v=>{await api("devices/update",{id:d.id,name:v});drawAccess()})],
+    "-",["Remove",()=>confirmBox(`Remove "${d.name}"?`,"Its login will stop working and the drive disconnects on that device.","Remove",async()=>{await api("devices/delete",{id:d.id});drawAccess()}),true]])});
+  const dn=ids=>ids.includes("*")?"All devices":ids.map(id=>DV.devices.find(d=>d.id===id)?.name||"?").join(", ");
+  $("#rules").innerHTML=DV.rules.length?DV.rules.map(r=>`<tr><td class="mono">${esc(r.path)}</td><td>${esc(dn(r.devices))}</td><td><span class="pill ${r.access==="hidden"?"warn":r.access==="rw"?"ok":""}">${RACC[r.access]}</span></td><td><button class="more" data-r="${r.id}" aria-label="Delete" title="Delete restriction">×</button></td></tr>`).join("")
+    :`<tr><td colspan="4" class="empty">No restrictions.</td></tr>`;
+  $$("[data-r]").forEach(b=>b.onclick=async()=>{await api("rules/delete",{id:b.dataset.r});toast("Restriction deleted");drawAccess()});
+}
+function addDevice(st){
+  st=st||{name:"",os:navigator.platform.startsWith("Win")?"windows":"mac",access:"rw",base:"/",blocked:[]};
+  const keep=m=>{st.name=m.querySelector("#dn").value;st.os=m.querySelector("#dos").value;st.access=m.querySelector("#da").value};
+  const nm=p=>p==="/"?"Entire drive":p;
+  modal(`<h3>Add device</h3><p>Driveport creates a login and password just for this device.</p>
+    <label class="field"><span>Device name</span><input type="text" id="dn" placeholder="e.g. MacBook, Office PC" maxlength="40" value="${esc(st.name)}"></label>
+    <label class="field"><span>System</span><select id="dos">${[["mac","macOS"],["windows","Windows"],["linux","Linux"]].map(([k,t])=>`<option value="${k}" ${st.os===k?"selected":""}>${t}</option>`).join("")}</select></label>
+    <div class="field"><span>Accessible folder</span><div class="pickrow"><span class="mono">${esc(nm(st.base))}</span><button class="btn small" id="dbase">Choose</button></div><small>It will only see this folder and its contents.</small></div>
+    <label class="field"><span>Access</span><select id="da"><option value="rw" ${st.access==="rw"?"selected":""}>Read and write</option><option value="ro" ${st.access==="ro"?"selected":""}>Read only</option></select></label>
+    <div class="field"><span>Blocked folders</span>${st.blocked.map((p,i)=>`<div class="pickrow"><span class="mono">${esc(p)}</span><button class="btn small" data-unb="${i}">Remove</button></div>`).join("")}<button class="btn small" id="dblock">Block a folder</button><small>Hidden from this device, subfolders included.</small></div>
+    <div class="err" id="derr"></div><div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">Create</button></div>`,m=>{
+    m.querySelector("#dbase").onclick=async()=>{keep(m);const p=await pickFolder("Accessible folder","Choose this folder",st.base);if(p!=null){st.base=p;st.blocked=st.blocked.filter(x=>x!==p&&(p==="/"||x.startsWith(p+"/")))}addDevice(st)};
+    m.querySelector("#dblock").onclick=async()=>{keep(m);const p=await pickFolder("Folder to block","Block this folder",st.base);
+      if(p!=null){if(p===st.base||(st.base!=="/"&&!p.startsWith(st.base+"/")))toast("Choose a subfolder of the accessible folder.");else if(!st.blocked.includes(p))st.blocked.push(p)}addDevice(st)};
+    m.querySelectorAll("[data-unb]").forEach(b=>b.onclick=()=>{keep(m);st.blocked.splice(+b.dataset.unb,1);addDevice(st)});
+    m.querySelector("#ok").onclick=async()=>{keep(m);const n=st.name.trim();if(!n)return m.querySelector("#dn").focus();
+      try{const r=await api("devices/create",{name:n,os:st.os,access:st.access,base:st.base});
+        for(const p of st.blocked)await api("rules/save",{path:p,access:"hidden",devices:[r.device.id]});
+        closeModal();drawAccess();creds(r.device,r.password,"Device added")}catch(e){m.querySelector("#derr").textContent=e.message}}});
+}
+function creds(d,pw,title){
+  const u=davURL(),https=location.protocol==="https:";
+  const win=`net use * "${u}" /user:${d.login} "${pw||"PASSWORD"}" /persistent:yes`;
+  modal(`<h3>${esc(title)}</h3><p>${pw?"Write the password down now: it won't be shown again.":"The password can no longer be shown. If you lost it, generate a new one."}</p>
+    <div class="cred"><small>Address</small><span class="mono">${esc(u)}</span></div>
+    <div class="cred"><small>Login</small><span class="mono">${esc(d.login)}</span></div>
+    ${pw?`<div class="cred"><small>Password</small><span class="mono">${esc(pw)}</span><button class="btn small" id="cp">Copy</button></div>`:""}
+    <div class="note"><b>Mac:</b> Finder → Go → Connect to Server, paste the address, then enter the login and password.</div>
+    <div class="note"><b>Windows${https?"":" (HTTPS required, use your domain)"}:</b> in PowerShell, once as administrator, to allow files larger than 50 MB:
+      <span class="code">reg add HKLM\\SYSTEM\\CurrentControlSet\\Services\\WebClient\\Parameters /v FileSizeLimitInBytes /t REG_DWORD /d 4294967295 /f; Restart-Service WebClient</span>then, to mount the drive:<span class="code">${esc(win)}</span></div>
+    <div class="note">Through a Cloudflare tunnel, a file copied to the drive is limited to 100 MB. For larger files, use Upload in the Files tab.</div>
+    <div class="actions"><button class="btn primary" data-close>Done</button></div>`,m=>{m.querySelector("#cp")?.addEventListener("click",()=>navigator.clipboard.writeText(pw).then(()=>toast("Password copied")))});
+}
+async function addRule(){
+  const p=await pickFolder("Choose a folder","Choose this folder");if(p==null)return;
+  if(p==="/")return toast("Choose a subfolder. For the entire drive, change the device's access.");
+  modal(`<h3>Restriction on <span class="mono">${esc(p)}</span></h3><p>Also applies to its subfolders.</p>
+    <label class="field"><span>Device</span><select id="rd"><option value="*">All devices</option>${DV.devices.map(d=>`<option value="${esc(d.id)}">${esc(d.name)}</option>`).join("")}</select></label>
+    <label class="field"><span>Access</span><select id="ra"><option value="ro">Read only</option><option value="hidden">No access (hidden folder)</option><option value="rw">Read and write (exception)</option></select></label>
+    <div class="err" id="rerr"></div><div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">Add</button></div>`,m=>{
+    m.querySelector("#ok").onclick=async()=>{try{await api("rules/save",{path:p,access:m.querySelector("#ra").value,devices:[m.querySelector("#rd").value]});closeModal();toast("Restriction added");drawAccess()}catch(e){m.querySelector("#rerr").textContent=e.message}}});
+}
+
+/* ================= SETTINGS ================= */
+async function settingsView(){
+  ME=await api("me");
+  $("#main").innerHTML=`<div class="settings"><h1>Settings</h1>
+    <h2 style="margin-top:24px">Updates</h2><div class="box" id="upd"><div class="srow"><div class="d">Loading…</div></div></div>
+    <h2 style="margin-top:28px">Drive</h2><div class="box">
+      <div class="srow"><div><div class="t">Root folder</div><div class="d">The whole NAS. Each device has its own folder (Access tab).</div></div></div>
+      <div class="srow"><div><div class="t">Drive name</div><div class="d">Shown in the address and in Finder or File Explorer.</div></div><input type="text" id="vol" value="${esc(ME.volume)}" maxlength="32" style="width:160px"></div></div>
+    <h2 style="margin-top:28px">Trash</h2><div class="box">
+      <div class="srow"><div><div class="t">Keep deleted files</div><div class="d">For <input type="number" id="trd" value="${ME.settings.trashDays}" min="1" max="365" style="width:64px;height:28px"> days before permanent deletion.</div></div><input type="checkbox" id="tr" ${ME.settings.trash?"checked":""} aria-label="Enable trash"></div>
+      <div class="srow"><div><div class="t">Trash contents</div><div class="d" id="tcount">…</div></div><button class="btn" id="topen">Open</button></div></div>
+    <h2 style="margin-top:28px">Account</h2><div class="box">
+      <div class="srow"><div><div class="t">Two-factor authentication</div><div class="d">${ME.totp?"On: a code is required at every sign-in.":"Recommended if Driveport is reachable from the Internet."}</div></div>${ME.totp?`<button class="btn" id="totpoff">Turn off</button>`:`<button class="btn primary" id="totpon">Turn on</button>`}</div>
+      <div class="srow"><div><div class="t">Password</div><div class="d">Other sessions are signed out when it changes.</div></div><button class="btn" id="chpw">Change</button></div></div></div>`;
+  
+  $("#vol").onchange=e=>saveSet({volume:e.target.value.trim()});
+  $("#tr").onchange=e=>saveSet({trash:e.target.checked});
+  $("#trd").onchange=e=>saveSet({trashDays:+e.target.value});
+  $("#topen").onclick=trashModal;
+  api("trash").then(t=>{$("#tcount").textContent=t.items.length?`${t.items.length} item${t.items.length>1?"s":""}`:"Empty"}).catch(()=>{});
+  $("#chpw").onclick=()=>modal(`<h3>Change password</h3><label class="field" style="margin-top:12px"><span>Current password</span><input type="password" id="c1" autocomplete="current-password"></label><label class="field"><span>New password</span><input type="password" id="c2" autocomplete="new-password"><small>At least 12 characters.</small></label><div class="err" id="cerr"></div><div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">Change</button></div>`,m=>{
+    m.querySelector("#ok").onclick=async()=>{try{await api("password",{current:m.querySelector("#c1").value,next:m.querySelector("#c2").value});closeModal();toast("Password changed")}catch(e){m.querySelector("#cerr").textContent=e.message}}});
+  $("#totpon")?.addEventListener("click",async()=>{const r=await api("totp/begin",{});modal(`<h3>Turn on two-factor authentication</h3><p>In your authenticator app (Google Authenticator, 1Password, Aegis…), add an account with this key.</p>
+    <div class="cred"><span class="mono">${esc(r.secret.replace(/(.{4})/g,"$1 ").trim())}</span><button class="btn small" id="cp">Copy</button></div>
+    <p style="font-size:13px;margin:0 0 12px"><a href="${esc(r.uri)}">Open in the app</a> (from your phone)</p>
+    <label class="field"><span>Code shown in the app</span><input type="text" id="tc" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label><div class="err" id="terr"></div>
+    <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">Turn on</button></div>`,m=>{
+    m.querySelector("#cp").onclick=()=>navigator.clipboard.writeText(r.secret).then(()=>toast("Key copied"));
+    m.querySelector("#ok").onclick=async()=>{try{ME=await api("totp/confirm",{code:m.querySelector("#tc").value});closeModal();toast("Two-factor authentication is on");settingsView()}catch(e){m.querySelector("#terr").textContent=e.message}}})});
+  $("#totpoff")?.addEventListener("click",()=>ask("Turn off two-factor authentication","Current code from your app","","Turn off",async c=>{ME=await api("totp/disable",{code:c});settingsView()}));
+  drawUpdate();
+}
+async function saveSet(b){try{ME=await api("settings",b);toast("Saved")}catch(e){toast(e.message)}}
+async function drawUpdate(refresh){
+  const box=$("#upd");if(!box)return;
+  let u;try{u=await api(refresh?"update/check":"update",refresh?{}:undefined)}catch(e){box.innerHTML=`<div class="srow"><div class="d">${esc(e.message)}</div></div>`;return}
+  const L=u.latest;let status;
+  if(!u.repo)status=`Connect a GitHub repository to receive new versions.`;
+  else if(u.problem)status=`<span style="color:var(--danger)">${esc(u.problem)}</span>`;
+  else if(L&&L.newer&&L.failed)status=`Version ${esc(L.version)} did not start: Driveport rolled back to ${esc(u.current)}.`;
+  else if(L&&L.newer)status=`<b>Version ${esc(L.version)} available</b>${L.date?`, published ${(t=>Date.now()-t<864e5?ago(t).toLowerCase():"on "+fdate(t))(Date.parse(L.date)||L.date)}`:""}.`;
+  else if(L)status=`You have the latest version.`;
+  else status="Not checked yet.";
+  box.innerHTML=`<div class="srow"><div><div class="t">Version ${esc(u.current)}</div><div class="d">${status}${u.checked?` <span class="faint">Checked ${ago(u.checked).toLowerCase()}.</span>`:""}</div></div>
+      ${L&&L.newer&&L.ok&&!L.failed?`<button class="btn primary" id="uapply" ${u.busy?"disabled":""}>${u.busy?esc(u.step||"Updating…"):"Update"}</button>`:u.repo?`<button class="btn" id="ucheck">Check</button>`:""}</div>
+    ${L&&L.newer&&!L.failed&&L.notes?`<div class="srow"><div><div class="t">Release notes</div><div class="d" style="white-space:pre-wrap">${esc(L.notes)}</div></div></div>`:""}
+    ${u.repoFromEnv?"":`<div class="srow"><div><div class="t">GitHub repository</div><div class="d">${u.repo?`<span class="mono">${esc(u.repo)}</span>${u.hasToken?"":" (no token)"}`:"None"}</div></div><button class="btn" id="urepo">${u.repo?"Edit":"Set up"}</button></div>`}
+    ${u.repo?`<div class="srow"><div><div class="t">Install automatically</div><div class="d">As soon as a signed version is released, without asking. Otherwise, a banner offers it.</div></div><input type="checkbox" id="uauto" ${u.auto?"checked":""} aria-label="Automatic updates"></div>`:""}`;
+  $("#urepo")?.addEventListener("click",()=>repoModal(u));
+  $("#ucheck")?.addEventListener("click",()=>{$("#ucheck").disabled=true;$("#ucheck").textContent="Checking…";drawUpdate(true)});
+  $("#uapply")?.addEventListener("click",()=>doUpdate(u));
+  $("#uauto")?.addEventListener("change",e=>api("update/auto",{auto:e.target.checked}).then(()=>toast("Saved")));
+}
+function repoModal(u){
+  modal(`<h3>GitHub repository</h3><p>The repository where <span class="mono">release.sh</span> publishes versions. For a private repository, add a fine-grained token limited to it (Contents: read-only).</p>
+    <label class="field" style="margin-top:12px"><span>Repository</span><input type="text" id="rr" placeholder="owner/driveport" value="${esc(u.repo||"")}" autocomplete="off" spellcheck="false"></label>
+    <label class="field" style="margin-top:12px"><span>Token (private repository only)</span><input type="password" id="rt" placeholder="${u.hasToken?"Unchanged":"github_pat_…"}" autocomplete="off"></label>
+    <div class="err" id="rerr"></div><div class="actions">${u.repo?`<button class="btn danger" id="roff">Remove</button>`:""}<button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">Save</button></div>`,m=>{
+    const go=async(repo,token)=>{try{const r=await api("update/config",{repo,token});closeModal();toast(r.problem?r.problem:repo?"Repository saved":"Repository removed");drawUpdate();updateNotice()}catch(e){m.querySelector("#rerr").textContent=e.message}};
+    m.querySelector("#ok").onclick=()=>go(m.querySelector("#rr").value,m.querySelector("#rt").value);
+    m.querySelector("#roff")?.addEventListener("click",()=>go("",""));
+    m.querySelector("#rr").focus()});
+}
+function doUpdate(u){
+  confirmBox(`Update to ${u.latest.version}?`,"Driveport downloads the version, checks its signature, then restarts (a few seconds). If it fails to start, it rolls back to the current version automatically.","Update",async()=>{
+    modal(`<h3>Updating to ${esc(u.latest.version)}</h3><p id="ust">Downloading and verifying…</p>`);
+    try{await api("update/apply",{})}catch(e){$("#ust").innerHTML=`<span style="color:var(--danger)">${esc(e.message)}</span>`;return}
+    $("#ust").textContent="Restarting…";
+    const t0=Date.now();const wait=async()=>{try{const s=await fetch("/api/status").then(r=>r.json());if(s.version===u.latest.version){$("#ust").textContent="Update complete.";setTimeout(()=>location.reload(),800);return}}catch(e){}
+      if(Date.now()-t0>90000){$("#ust").textContent="The restart is taking longer than expected. Reload the page in a moment.";return}setTimeout(wait,1500)};setTimeout(wait,2500);
+  },false);
+}
+async function trashModal(){
+  const t=await api("trash");
+  modal(`<h3>Trash</h3><p>${t.enabled?`Items deleted from the web or the drive are erased after ${t.days} days.`:"The trash is turned off."}</p>
+    <div class="picker" style="max-height:340px">${t.items.length?t.items.map(i=>`<div style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-bottom:1px solid var(--line)"><div style="flex:1;min-width:0"><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(i.name)}</div><div class="faint mono" style="font-size:12px">${esc(i.rel)} · ${fdate(i.t)}</div></div><button class="btn small" data-rs="${i.id}">Restore</button></div>`).join(""):`<div class="empty">The trash is empty.</div>`}</div>
+    <div class="actions">${t.items.length?`<button class="btn danger" id="temp">Empty</button>`:""}<button class="btn primary" data-close>Close</button></div>`,m=>{
+    m.querySelectorAll("[data-rs]").forEach(b=>b.onclick=async()=>{await api("trash/restore",{id:b.dataset.rs});toast("Restored");closeModal();trashModal()});
+    m.querySelector("#temp")?.addEventListener("click",()=>confirmBox("Empty the trash?","Everything in it will be permanently erased.","Empty",async()=>{await api("trash/empty",{});toast("Trash emptied");settingsView()}))});
+}
+
+/* ================= utilities ================= */
+function menu(x,y,list){
+  closeMenu();const m=document.createElement("div");m.className="menu";
+  m.innerHTML=list.map((it,i)=>it==="-"?"<hr>":`<button data-i="${i}" class="${it[2]?"danger":""}">${esc(it[0])}</button>`).join("");
+  document.body.appendChild(m);const r=m.getBoundingClientRect();
+  m.style.left=Math.max(8,Math.min(x,innerWidth-r.width-8))+"px";m.style.top=Math.min(y,innerHeight-r.height-8)+"px";
+  m.querySelectorAll("button").forEach(b=>b.onclick=()=>{closeMenu();list[b.dataset.i][1]()});
+}
+function closeMenu(){$$(".menu").forEach(m=>m.remove())}
+document.addEventListener("click",e=>{if(!e.target.closest(".menu,.more"))closeMenu()});
+let ov=null;
+function modal(html,bind){closeModal();ov=document.createElement("div");ov.className="overlay";ov.innerHTML=`<div class="modal" role="dialog" aria-modal="true">${html}</div>`;
+  ov.onmousedown=e=>{if(e.target===ov)closeModal()};document.body.appendChild(ov);ov.querySelectorAll("[data-close]").forEach(b=>b.onclick=closeModal);
+  bind&&bind(ov);(ov.querySelector("input:not([type=checkbox])")||ov.querySelector(".primary"))?.focus()}
+function closeModal(){ov&&ov.remove();ov=null}
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeModal();closeMenu();$$(".viewer").forEach(v=>v.remove())}});
+function ask(title,label,value,ok,fn){modal(`<h3>${esc(title)}</h3><label class="field" style="margin-top:12px"><span>${esc(label)}</span><input type="text" id="pv" value="${esc(value)}"></label><div class="err" id="perr"></div><div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">${esc(ok)}</button></div>`,m=>{
+  const i=m.querySelector("#pv");const dot=i.value.lastIndexOf(".");setTimeout(()=>i.setSelectionRange(0,dot>0?dot:i.value.length),0);
+  const go=async()=>{const v=i.value.trim();if(!v)return;try{await fn(v);closeModal()}catch(e){m.querySelector("#perr").textContent=e.message}};m.querySelector("#ok").onclick=go;i.onkeydown=e=>{if(e.key==="Enter")go()}})}
+function confirmBox(title,text,ok,fn,danger=true){modal(`<h3>${esc(title)}</h3><p>${text}</p><div class="actions"><button class="btn" data-close>Cancel</button><button class="btn ${danger?"redbg":"primary"}" id="ok">${esc(ok)}</button></div>`,m=>{m.querySelector("#ok").onclick=()=>{closeModal();fn()};m.querySelector("#ok").focus()})}
+function pickFolder(title,okLabel,start){
+  return new Promise(res=>{let cur=start||cwd;modal(`<h3>${esc(title)}</h3><div class="crumbs" id="pc" style="margin-top:10px"></div><div class="picker" id="pl"></div><div class="actions"><button class="btn" id="px">Cancel</button><button class="btn primary" id="pok">${esc(okLabel)}</button></div>`,m=>{
+    const draw=async()=>{const segs=cur.split("/").filter(Boolean);
+      m.querySelector("#pc").innerHTML=`<button data-p="/">${esc(ME.rootName)}</button>`+segs.map((s,i)=>`<span>/</span><button data-p="/${segs.slice(0,i+1).map(encodeURIComponent).join("/")}">${esc(s)}</button>`).join("");
+      m.querySelectorAll("#pc button").forEach(b=>b.onclick=()=>{cur=decodeURIComponent(b.dataset.p);draw()});
+      const l=m.querySelector("#pl");l.innerHTML=`<div class="empty">Loading…</div>`;
+      try{const r=await api("list?path="+encodeURIComponent(cur));const ds=r.items.filter(i=>i.dir).sort((a,b)=>a.name.localeCompare(b.name));
+        l.innerHTML=ds.length?ds.map(i=>`<button data-n="${esc(i.name)}">${ICON.dir}${esc(i.name)}</button>`).join(""):`<div class="empty">No subfolders.</div>`;
+        l.querySelectorAll("button").forEach(b=>b.onclick=()=>{cur=join(cur,b.dataset.n);draw()})}catch(e){l.innerHTML=`<div class="empty">${esc(e.message)}</div>`}};
+    draw();m.querySelector("#px").onclick=()=>{closeModal();res(null)};m.querySelector("#pok").onclick=()=>{closeModal();res(cur)}})});
+}
+start();
+</script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+name: driveport
+services:
+  driveport:
+    image: node:22-alpine
+    container_name: driveport
+    restart: unless-stopped
+    working_dir: /app
+    command: ["node", "boot.js"]
+    environment:
+      TZ: "${TZ:-UTC}"
+      NODE_ENV: production
+      UPDATE_REPO: "${UPDATE_REPO:-}"
+      UPDATE_TOKEN: "${UPDATE_TOKEN:-}"
+      PUID: "${PUID:-}"
+      PGID: "${PGID:-}"
+    volumes:
+      - ./app:/app:ro
+      - ./config:/config
+      - "${NAS_PATH:-/volume1}:/nas"   # the NAS volume to share
+    ports:
+      - "${LOCAL_PORT:-8080}:8080"
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID]   # only used at startup: dropped as soon as Driveport leaves root
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # optional: publish on your own domain through a Cloudflare Tunnel (COMPOSE_PROFILES=tunnel in .env)
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    container_name: driveport-tunnel
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    depends_on: [driveport]
+    profiles: [tunnel]

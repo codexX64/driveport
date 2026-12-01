@@ -1,0 +1,4 @@
+dist/
+config/
+.env
+.DS_Store
