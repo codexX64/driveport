@@ -378,7 +378,11 @@ async function api(req, res, url) {
       if (!validName(name)) throw E(400, 'invalid name');
       const abs = path.join(await absPath(rel), name);
       if (await statOr(abs)) throw E(409, 'an item with this name already exists');
-      await fsp.mkdir(abs); act(who, 'folder created', path.posix.join(rel, name));
+      try { await fsp.mkdir(abs); } catch (e) {
+        if ((e.code === 'EACCES' || e.code === 'EPERM') && rel === '/') throw E(403, 'the top level holds the NAS shared folders: create a shared folder in your NAS settings, or open a folder and create it inside');
+        throw e;
+      }
+      act(who, 'folder created', path.posix.join(rel, name));
       return send(res, 200, { ok: true });
     }
     case '/rename': {
@@ -821,7 +825,7 @@ const server = http.createServer(async (req, res) => {
   } catch (e) {
     const code = e instanceof HttpErr ? e.code : e.code === 'ENOENT' ? 404 : e.code === 'EEXIST' ? 409 : e.code === 'EACCES' || e.code === 'EPERM' ? 403 : 500;
     if (code === 500) console.error('[driveport]', req.method, url.pathname, e);
-    const msg = e instanceof HttpErr ? e.message : code === 404 ? 'not found' : code === 403 ? 'access denied by the file system' : code === 409 ? 'already exists' : 'internal error';
+    const msg = e instanceof HttpErr ? e.message : code === 404 ? 'not found' : code === 403 ? 'the NAS does not allow Driveport to write here' : code === 409 ? 'already exists' : 'internal error';
     if (!res.headersSent) send(res, code, url.pathname.startsWith('/api/') ? { error: msg } : msg); else res.destroy();
   }
 });
