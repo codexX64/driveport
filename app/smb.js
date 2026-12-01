@@ -121,4 +121,24 @@ function smbStatus(CONF) {
   } catch { return { running: false, ip: '', seen: 0 }; }
 }
 
-module.exports = { ntHash, md4, smbEligible, smbOn, writeSmb, smbStatus, shareName };
+// ---------- Tailscale helper container: Driveport writes what it wants, the helper reports its state
+let lastCtl = '';
+function writeTailscale(S, CONF) {
+  const t = S.settings.tailscale || {};
+  const ctl = JSON.stringify({ enabled: !!t.enabled, host: t.host || 'driveport', logout: String(t.logout || 0) });
+  if (ctl === lastCtl) return;
+  const dir = path.join(CONF, 'tailscale-control');
+  fs.mkdirSync(dir, { recursive: true, mode: 0o755 });
+  const f = path.join(dir, 'tailscale.json'); fs.writeFileSync(f + '.tmp', ctl + '\n', { mode: 0o644 }); fs.chmodSync(f + '.tmp', 0o644); fs.renameSync(f + '.tmp', f);
+  lastCtl = ctl;
+}
+function tailscaleStatus(CONF) {
+  try {
+    const s = JSON.parse(fs.readFileSync(path.join(CONF, 'tailscale-status', 'tailscale.json'), 'utf8'));
+    if (Date.now() / 1000 - (+s.t || 0) > 20) return { state: 'Missing' };
+    const url = /^https:\/\/login\.tailscale\.com\/[\w\/.-]+$/.test(s.url || '') ? s.url : '';
+    return { state: ['Running', 'NeedsLogin', 'Starting', 'Off'].includes(s.state) ? s.state : 'Starting', ip: /^100\.[\d.]+$/.test(s.ip || '') ? s.ip : '', url, host: s.host || '' };
+  } catch { return { state: 'Missing' }; }
+}
+
+module.exports = { ntHash, md4, smbEligible, smbOn, writeSmb, smbStatus, shareName, writeTailscale, tailscaleStatus };

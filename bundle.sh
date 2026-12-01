@@ -8,7 +8,7 @@ REPO=$(git remote get-url origin 2>/dev/null | sed -E 's#^(https://github\.com/|
 TOKEN="${UPDATE_TOKEN:-}"
 
 rm -rf dist/nas && mkdir -p dist/nas/driveport
-cp -R app smb-entry.sh .env.example dist/nas/driveport/
+cp -R app smb-entry.sh tailscale-entry.sh .env.example dist/nas/driveport/
 sed -e "s|\${UPDATE_REPO:-}|${REPO:-}|" -e "s|\${UPDATE_TOKEN:-}|$TOKEN|" compose.yaml > dist/nas/driveport/compose.yaml
 rm -f dist/driveport-nas.zip
 (cd dist/nas && COPYFILE_DISABLE=1 zip -qrX ../driveport-nas.zip driveport -x '*.DS_Store' '*/._*')

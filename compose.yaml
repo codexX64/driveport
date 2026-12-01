@@ -41,32 +41,30 @@ services:
     depends_on: [driveport]
     profiles: [tunnel]
 
-  # optional: SMB over Tailscale (COMPOSE_PROFILES=tailscale and TS_AUTHKEY in .env, then turn it on in Settings).
-  # SMB is only reachable inside your tailnet: no port is opened on the NAS network or on the Internet.
+  # Tailscale helper: idle until you turn Tailscale on in Settings > Connections, then sign in once from there.
+  # It runs in its own network namespace: nothing is exposed on the NAS network or the Internet.
   tailscale:
     image: tailscale/tailscale:stable
     container_name: driveport-tailscale
-    hostname: "${TS_HOSTNAME:-driveport}"
+    hostname: driveport
     restart: unless-stopped
-    environment:
-      TS_AUTHKEY: "${TS_AUTHKEY:-}"
-      TS_HOSTNAME: "${TS_HOSTNAME:-driveport}"
-      TS_STATE_DIR: /var/lib/tailscale
-      TS_USERSPACE: "false"
-      TS_ACCEPT_DNS: "false"
+    entrypoint: ["sh", "/entry.sh"]
     volumes:
+      - ./tailscale-entry.sh:/entry.sh:ro
       - ./tailscale:/var/lib/tailscale
+      - ./config/tailscale-control:/control:ro
+      - ./config/tailscale-status:/status
     devices:
       - /dev/net/tun:/dev/net/tun
     cap_drop: [ALL]
     cap_add: [NET_ADMIN, NET_RAW]
     security_opt: ["no-new-privileges:true"]
-    profiles: [tailscale]
 
+  # SMB server: answers only on the Tailscale interface, with the per-device config written by Driveport
   smb:
     image: alpine:3.20
     container_name: driveport-smb
-    network_mode: "service:tailscale"   # shares the Tailscale network only
+    network_mode: "service:tailscale"
     depends_on: [tailscale]
     restart: unless-stopped
     command: ["sh", "/entry.sh"]
@@ -81,4 +79,3 @@ services:
     cap_drop: [ALL]
     cap_add: [CHOWN, FOWNER, SETUID, SETGID, DAC_READ_SEARCH, NET_BIND_SERVICE]
     security_opt: ["no-new-privileges:true"]
-    profiles: [tailscale]

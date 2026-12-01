@@ -39,7 +39,7 @@ function writeAtomic(file, data) {
 }
 let SMB_READY = false;
 const smbHelpers = () => ({ within, normRel, isInternal });
-const writeSmb = () => { if (!SMB_READY) return; try { SMB.writeSmb(S, CONF, smbHelpers()); } catch (e) { console.error('[driveport] smb config:', e.message); } };
+const writeSmb = () => { if (!SMB_READY) return; try { SMB.writeSmb(S, CONF, smbHelpers()); SMB.writeTailscale(S, CONF); } catch (e) { console.error('[driveport] smb config:', e.message); } };
 const save = () => { writeAtomic(STATE_FILE, S); writeSmb(); };
 const saveSess = () => writeAtomic(SESS_FILE, SESS);
 const saveTrash = () => writeAtomic(TRASH_FILE, TRASHIDX);
@@ -474,6 +474,8 @@ async function api(req, res, url) {
       return send(res, 200, { device: pubDevice(d), password: pw });
     }
     case '/smb/status': return send(res, 200, Object.assign({ enabled: SMB.smbOn(S), host: S.settings.tailscale.host }, SMB.smbStatus(CONF)));
+    case '/tailscale/status': return send(res, 200, Object.assign({ enabled: !!S.settings.tailscale.enabled, smb: SMB.smbOn(S) ? SMB.smbStatus(CONF) : null }, SMB.tailscaleStatus(CONF)));
+    case '/tailscale/unlink': S.settings.tailscale = Object.assign({}, S.settings.tailscale, { enabled: false, logout: Date.now() }); save(); act(who, 'Tailscale unlinked', '-'); return send(res, 200, meJSON(req, sess));
     case '/devices/delete': {
       const d = S.devices.find(x => x.id === b.id); if (!d) throw E(404, 'unknown device');
       S.devices = S.devices.filter(x => x !== d);

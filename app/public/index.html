@@ -27,7 +27,8 @@ header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px so
 .tabs button:hover{color:var(--ink)}
 .tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--accent)}
 .user{margin-left:auto;display:flex;align-items:center;gap:16px;font-size:13px;color:var(--ink2)}
-.user button{border:0;background:none;color:var(--ink2);cursor:pointer;padding:0}
+.user button{border:0;background:none;color:var(--ink2);cursor:pointer;padding:0;display:inline-flex;align-items:center;gap:6px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:middle;background:var(--ink3)}.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}
 .user button:hover{color:var(--ink)}
 .notice{background:var(--accent-soft);border-bottom:1px solid var(--line)}
 .notice div{max-width:1080px;margin:0 auto;padding:10px 24px;display:flex;align-items:center;gap:12px;font-size:13.5px}
@@ -139,7 +140,7 @@ td select{height:30px}
 .auth h1{margin-bottom:6px}
 .auth>p{color:var(--ink2);margin:0 0 20px}
 .auth .btn{width:100%;height:38px;margin-top:4px}
-@media (max-width:700px){.bar{gap:14px;padding:0 14px}.user .who{display:none}main{padding:20px 14px 60px}input[type=search]{width:100%;order:9}.col-date,.col-seen,.col-login{display:none}.uploads{left:12px;right:12px;width:auto}}
+@media (max-width:700px){.bar{gap:10px;padding:0 10px}.logo{display:none}.tabs button{padding:0 10px}.user .who,.user .lbl{display:none}.srow{flex-wrap:wrap}.srow>input[type=text]{width:100%!important}main{padding:20px 14px 60px}input[type=search]{width:100%;order:9}.col-date,.col-seen,.col-login{display:none}.uploads{left:12px;right:12px;width:auto}}
 .pickrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px}.pickrow .mono{font-size:13px;font-weight:400;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style>
 </head>
@@ -163,7 +164,7 @@ function toast(t){const d=document.createElement("div");d.className="toast";d.te
 const ICON={dir:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2h8.4A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg>',file:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/></svg>'};
 
 /* ================= startup ================= */
-let ST=null,ME=null,tab="files";
+let ST=null,ME=null,tab="files",TST=0;
 async function start(){
   try{ST=await api("status")}catch(e){$("#app").innerHTML=`<div class="auth"><h1>NAS unreachable</h1><p>${esc(e.message)}</p></div>`;return}
   if(!ST.setup)return setupView();
@@ -198,8 +199,8 @@ function loginView(saved){
 /* ================= shell ================= */
 function shell(){
   $("#app").innerHTML=`<header><div class="bar"><div class="logo">Driveport</div>
-    <nav class="tabs" role="tablist"><button role="tab" data-tab="files">Files</button><button role="tab" data-tab="access">Access</button></nav>
-    <div class="user"><span class="who">${esc(ME.user)}</span><button data-tab="settings">Settings</button><button id="logout">Sign out</button></div></div></header>
+    <nav class="tabs" role="tablist"><button role="tab" data-tab="files">Files</button><button role="tab" data-tab="access">Access</button><button role="tab" data-tab="settings">Settings</button></nav>
+    <div class="user"><span class="who">${esc(ME.user)}</span><button id="logout" title="Sign out" aria-label="Sign out"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l5-5-5-5"/><path d="M15 12H4"/></svg><span class="lbl">Sign out</span></button></div></div></header>
     <div id="notice"></div><main id="main"></main>`;
   $$("[data-tab]").forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render()});
   $("#logout").onclick=async()=>{await api("logout",{}).catch(()=>{});start()};
@@ -207,7 +208,7 @@ function shell(){
 }
 function render(){
   $$(".tabs [data-tab]").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===tab));
-  closeMenu();({files:filesView,access:accessView,settings:settingsView})[tab]();
+  closeMenu();clearInterval(TST);({files:filesView,access:accessView,settings:settingsView})[tab]();
 }
 async function updateNotice(){
   try{const u=await api("update");const n=$("#notice");if(!n)return;
@@ -462,11 +463,10 @@ async function settingsView(){
       <div class="srow"><div><div class="t">Root folder</div><div class="d">The whole NAS. Each device has its own folder (Access tab).</div></div></div>
       <div class="srow"><div><div class="t">Drive name</div><div class="d">Shown in the address and in Finder or File Explorer.</div></div><input type="text" id="vol" value="${esc(ME.volume)}" maxlength="32" style="width:160px"></div></div>
     <h2 style="margin-top:28px">Connections</h2><div class="box">
-      <div class="srow"><div><div class="t">WebDAV over HTTPS</div><div class="d">Always on. Built into Mac, Windows and Linux; apps on iPhone and Android.</div></div></div>
-      <div class="srow"><div><div class="t">Tailscale</div><div class="d">A private network between your devices and the NAS, with no open port. Needed for SMB, the only protocol the Files app on iPhone supports.</div></div><input type="checkbox" id="ts" ${tsOn()?"checked":""} aria-label="Use Tailscale"></div>
-      ${tsOn()?`<div class="srow"><div><div class="t">Tailscale machine name</div><div class="d">The name of the Driveport machine in your tailnet (TS_HOSTNAME).</div></div><input type="text" id="tsh" value="${esc(tsHost())}" maxlength="63" style="width:160px"></div>
-      <div class="srow"><div><div class="t">SMB over Tailscale</div><div class="d">SMB3 only, signed, served only inside your tailnet, for devices limited to a specific folder.</div></div><input type="checkbox" id="smbon" ${smbOn()?"checked":""} aria-label="SMB over Tailscale"></div>
-      <div class="srow"><div><div class="t">SMB server</div><div class="d" id="smbst">Checking…</div></div></div>`:""}</div>
+      <div class="srow"><div><div class="t"><span class="dot ok"></span>WebDAV over HTTPS</div><div class="d">Always on, through your domain. Built into Mac, Windows and Linux; apps on iPhone and Android.</div></div></div>
+      <div class="srow"><div><div class="t" id="tst"><span class="dot"></span>Tailscale</div><div class="d" id="tsd">A private network between your devices and the NAS, with no open port. Needed for SMB, the only protocol the iPhone Files app speaks.</div></div><input type="checkbox" id="ts" ${tsOn()?"checked":""} aria-label="Use Tailscale"></div>
+      ${tsOn()?`<div class="srow"><div><div class="t">Machine name</div><div class="d">How this NAS appears in your tailnet, and the SMB address: <span class="mono">smb://${esc(tsHost())}</span></div></div><input type="text" id="tsh" value="${esc(tsHost())}" maxlength="63" style="width:160px"></div>
+      <div class="srow"><div><div class="t" id="smt"><span class="dot"></span>SMB over Tailscale</div><div class="d" id="smd">SMB3 only, signed, served only inside your tailnet, for devices limited to a specific folder.</div></div><input type="checkbox" id="smbon" ${smbOn()?"checked":""} aria-label="SMB over Tailscale"></div>`:""}</div>
     <h2 style="margin-top:28px">Trash</h2><div class="box">
       <div class="srow"><div><div class="t">Keep deleted files</div><div class="d">For <input type="number" id="trd" value="${ME.settings.trashDays}" min="1" max="365" style="width:64px;height:28px"> days before permanent deletion.</div></div><input type="checkbox" id="tr" ${ME.settings.trash?"checked":""} aria-label="Enable trash"></div>
       <div class="srow"><div><div class="t">Trash contents</div><div class="d" id="tcount">…</div></div><button class="btn" id="topen">Open</button></div></div>
@@ -476,9 +476,20 @@ async function settingsView(){
   
   $("#vol").onchange=e=>saveSet({volume:e.target.value.trim()});
   $("#ts").onchange=async e=>{await saveSet({tailscale:{enabled:e.target.checked}});settingsView()};
+  const tsDraw=async()=>{if(!$("#tst"))return clearInterval(TST);let s;try{s=await api("tailscale/status")}catch(e){return}
+    const dot=c=>`<span class="dot ${c}"></span>`;let c="",d="";
+    if(s.state==="Missing"){c="warn";d=`The Tailscale helper is not running yet. Redeploy the Driveport project once with the latest <span class="mono">compose.yaml</span>: after that, this switch is all you need.`}
+    else if(!s.enabled){d="Off. Turn it on, then sign in once to link this NAS to your Tailscale account."}
+    else if(s.state==="Running"){c="ok";d=`Connected as <span class="mono">${esc(s.host)}</span>${s.ip?` (<span class="mono">${esc(s.ip)}</span>)`:""}. In the Tailscale admin console, turn off key expiry for this machine so it stays connected. <button class="btn small" id="tsun" style="margin-left:6px">Unlink</button>`}
+    else if(s.state==="NeedsLogin"&&s.url){c="warn";d=`Link this NAS to your Tailscale account: <a class="btn small primary" href="${esc(s.url)}" target="_blank" rel="noopener" style="margin-left:6px">Sign in to Tailscale</a>`}
+    else{c="warn";d="Connecting…"}
+    $("#tst").innerHTML=dot(c)+"Tailscale";$("#tsd").innerHTML=d;
+    $("#tsun")?.addEventListener("click",()=>confirmBox("Unlink Tailscale?","This NAS leaves your tailnet and SMB stops. You can link it again later.","Unlink",async()=>{ME=await api("tailscale/unlink",{});settingsView()}));
+    if($("#smt")){const m=s.smb;let sc="",sd="";if(!smbOn())sd="Off.";else if(m&&m.running){sc="ok";sd=`Running. iPhone and iPad: Files → Connect to Server → <span class="mono">smb://${esc(tsHost())}</span>.`}else if(s.state==="Running"){sc="warn";sd="Starting…"}else sd="Waits for Tailscale.";
+      $("#smt").innerHTML=dot(sc)+"SMB over Tailscale";$("#smd").innerHTML=sd+" SMB3 only, signed, only inside your tailnet, for devices limited to a specific folder."}};
+  tsDraw();clearInterval(TST);TST=setInterval(tsDraw,3000);
   $("#tsh")?.addEventListener("change",e=>saveSet({tailscale:{host:e.target.value.trim()}}));
   $("#smbon")?.addEventListener("change",async e=>{await saveSet({smb:e.target.checked});settingsView()});
-  if($("#smbst"))api("smb/status").then(s=>{$("#smbst").innerHTML=s.running?`Running${s.ip?` at <span class="mono">${esc(s.ip)}</span>`:""}.`:`Not detected. In <span class="mono">.env</span>, set <span class="mono">TS_AUTHKEY</span> (a reusable key from the Tailscale admin console) and add <span class="mono">tailscale</span> to <span class="mono">COMPOSE_PROFILES</span>, then redeploy the project.`}).catch(()=>{});
   $("#tr").onchange=e=>saveSet({trash:e.target.checked});
   $("#trd").onchange=e=>saveSet({trashDays:+e.target.value});
   $("#topen").onclick=trashModal;

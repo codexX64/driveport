@@ -42,12 +42,11 @@ When you add a device, you pick its type and Driveport turns on the most secure 
 | iPhone / iPad | SMB over Tailscale when it is on (the Files app only speaks SMB); otherwise WebDAV in an app |
 
 ### SMB over Tailscale (optional)
-SMB is never exposed on your local network or the Internet: a Tailscale container joins your tailnet and a Samba container answers only on that interface. SMB3 only, signing required, one login per device.
+SMB is never exposed on your local network or the Internet: a Tailscale helper container joins your tailnet and a Samba container answers only on that interface. SMB3 only, signing required, one login per device. Both containers stay idle until you turn Tailscale on.
 
-1. In the Tailscale admin console, create a reusable auth key.
-2. In `.env`, set `TS_AUTHKEY=<key>` and add `tailscale` to `COMPOSE_PROFILES` (for example `COMPOSE_PROFILES=tunnel,tailscale`), then redeploy the project.
-3. In **Settings > Connections**, turn on **Tailscale** and **SMB over Tailscale**.
-4. On the phone, install Tailscale, then connect the Files app to `smb://driveport` (or the name set in `TS_HOSTNAME`).
+1. In **Settings > Connections**, turn on **Tailscale**, then click **Sign in to Tailscale** to link the NAS to your account (once). In the Tailscale admin console, turn off key expiry for this machine.
+2. Turn on **SMB over Tailscale**.
+3. On the phone, install Tailscale, then connect the Files app to `smb://driveport` (or the machine name you chose).
 
 SMB is offered only to devices limited to a specific folder with no blocked subfolders or restrictions inside it, since Samba cannot enforce Driveport's per-folder rules. Deletions over SMB are permanent (they skip the Driveport trash).
 
@@ -65,7 +64,7 @@ When you add a device, Driveport shows its address, login and password, with the
 ## Updates
 Driveport checks the GitHub repository set in **Settings > Updates** (or `UPDATE_REPO` in `.env`) every 6 hours. A banner offers new versions; **Install automatically** is off by default.
 
-Each update is downloaded, its signature checked against the key of the installed version, then installed into `config/releases/<version>` and started. If it fails to start 3 times in a row, Driveport rolls back to the previous version. `boot.js`, `compose.yaml` and `smb-entry.sh` are not updated this way: redeploy the project when they change.
+Each update is downloaded, its signature checked against the key of the installed version, then installed into `config/releases/<version>` and started. If it fails to start 3 times in a row, Driveport rolls back to the previous version. `boot.js`, `compose.yaml` and the `*-entry.sh` scripts are not updated this way: redeploy the project when they change.
 
 A private repository needs a fine-grained token limited to it, with **Contents: read-only**.
 
@@ -82,7 +81,7 @@ The script creates a dedicated signing key on first use (`~/.ssh/driveport_relea
 - `app/boot.js`: launcher, starts the installed update or rolls back.
 - `app/updater.js`: signed updates from GitHub releases.
 - `app/release-key.pub`: public key that signs the releases.
-- `compose.yaml`, `.env.example`, `smb-entry.sh`: container setup (Driveport, optional Cloudflare Tunnel, optional Tailscale + SMB).
+- `compose.yaml`, `.env.example`, `smb-entry.sh`, `tailscale-entry.sh`: container setup (Driveport, optional Cloudflare Tunnel, Tailscale and SMB helpers).
 - `app/smb.js`: Samba configuration written for the optional SMB container.
 - `release.sh`, `bundle.sh`: publish a release, build a NAS upload bundle.
 - `config/` (created on first start): state, sessions, activity log. Back it up.
