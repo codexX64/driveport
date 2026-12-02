@@ -28,6 +28,7 @@ header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px so
 .tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--accent)}
 .user{margin-left:auto;display:flex;align-items:center;gap:16px;font-size:13px;color:var(--ink2)}
 .user button{border:0;background:none;color:var(--ink2);cursor:pointer;padding:0;display:inline-flex;align-items:center;gap:6px}
+.pkrow{display:flex;align-items:center;gap:6px;margin-top:4px}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:middle;background:var(--ink3)}.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}
 .user button:hover{color:var(--ink)}
 .notice{background:var(--accent-soft);border-bottom:1px solid var(--line)}
@@ -142,6 +143,24 @@ td select{height:30px}
 .auth .btn{width:100%;height:38px;margin-top:4px}
 @media (max-width:700px){.bar{gap:10px;padding:0 10px}.logo{display:none}.tabs button{padding:0 10px}.user .who,.user .lbl{display:none}.srow{flex-wrap:wrap}.srow>input[type=text]{width:100%!important}main{padding:20px 14px 60px}input[type=search]{width:100%;order:9}.col-date,.col-seen,.col-login{display:none}.uploads{left:12px;right:12px;width:auto}}
 .pickrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px}.pickrow .mono{font-size:13px;font-weight:400;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cards{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 2px 14px;margin:0 -2px;-webkit-overflow-scrolling:touch}
+.card{flex:0 0 230px;min-height:168px;display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--soft);cursor:pointer;scroll-snap-align:start;color:var(--ink);font:inherit}
+.card:hover{border-color:var(--accent)}.card .nm{font-size:15px;margin-top:6px}.card .st{margin-top:auto;font-size:13px;color:var(--ink2)}
+.card.new{border-style:dashed;background:none;justify-content:center;align-items:center;text-align:center}.card.new .plus{font-size:30px;line-height:1;color:var(--accent);font-weight:300}
+.card.skel{background:var(--soft);border-color:transparent;animation:sk 1.2s ease-in-out infinite alternate}@keyframes sk{to{opacity:.45}}
+.crow{display:flex;align-items:center;justify-content:space-between;width:100%}
+.av{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);font-weight:600;flex:none}.av.big{width:52px;height:52px;font-size:20px}
+.badge{font-size:12px;color:var(--ink3);display:inline-flex;align-items:center}.badge.on{color:var(--ok)}
+.uhead{display:flex;align-items:center;gap:14px;margin:18px 0 18px}.uhead h1{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dev{width:30px;color:var(--ink3);flex:none}.dev svg{width:24px;height:24px}
+.kinds{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:6px}.kind{display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 8px;border:1px solid var(--line);border-radius:12px;background:var(--bg);cursor:pointer;color:var(--ink);font:inherit;font-weight:500}.kind:hover{border-color:var(--accent);background:var(--accent-soft)}.kind svg{width:30px;height:30px;color:var(--accent)}
+.steps{margin:12px 0 4px;padding-left:20px;line-height:1.7}.steps li{margin-bottom:4px}
+details.note summary{cursor:pointer;font-weight:500}
+.wait{display:flex;align-items:center;gap:10px;margin-top:14px;padding:12px;border-radius:var(--r);background:var(--accent-soft);color:var(--accent);font-weight:500}
+.pulse{width:10px;height:10px;border-radius:50%;background:var(--accent);animation:pl 1.2s ease-out infinite;flex:none}@keyframes pl{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 60%,transparent)}100%{box-shadow:0 0 0 12px transparent}}
+.gotone{display:flex;align-items:center;gap:8px;margin-top:8px;padding:8px 12px;border-radius:var(--r);background:var(--ok-soft)}.ok-ic{color:var(--ok);font-weight:700}
+.done{text-align:center;padding:10px 0 0}.big-ok{width:64px;height:64px;margin:0 auto 12px;border-radius:50%;display:grid;place-items:center;background:var(--ok-soft);color:var(--ok);font-size:32px;font-weight:700;animation:pop .35s ease-out}@keyframes pop{from{transform:scale(.5);opacity:0}}
+@media (max-width:700px){.card{flex-basis:78%}.kinds{grid-template-columns:repeat(2,1fr)}}
 </style>
 </head>
 <body>
@@ -164,7 +183,7 @@ function toast(t){const d=document.createElement("div");d.className="toast";d.te
 const ICON={dir:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2h8.4A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg>',file:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/></svg>'};
 
 /* ================= startup ================= */
-let ST=null,ME=null,tab="files",TST=0;
+let ST=null,ME=null,tab="access",TST=0;
 async function start(){
   try{ST=await api("status")}catch(e){$("#app").innerHTML=`<div class="auth"><h1>NAS unreachable</h1><p>${esc(e.message)}</p></div>`;return}
   if(!ST.setup)return setupView();
@@ -186,20 +205,35 @@ function setupView(){
   $("#f").onsubmit=async e=>{e.preventDefault();if($("#p").value!==$("#p2").value)return $("#err").textContent="The passwords do not match.";
     try{await api("setup",{user:$("#u").value.trim(),pass:$("#p").value,code:$("#code")?.value.trim()});start()}catch(err){$("#err").textContent=err.message}};
 }
+/* passkeys (WebAuthn) */
+const pkOk=()=>!!(window.PublicKeyCredential&&window.isSecureContext);
+const ab2u=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+const u2ab=s=>{s=s.replace(/-/g,"+").replace(/_/g,"/");while(s.length%4)s+="=";return Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer};
+async function pkLogin(){
+  const o=await api("passkey/login/begin",{});
+  const c=await navigator.credentials.get({publicKey:{challenge:u2ab(o.challenge),rpId:o.rpId,userVerification:o.userVerification,timeout:o.timeout,allowCredentials:[]}});
+  await api("passkey/login/finish",{id:c.id,response:{clientDataJSON:ab2u(c.response.clientDataJSON),authenticatorData:ab2u(c.response.authenticatorData),signature:ab2u(c.response.signature),userHandle:c.response.userHandle?ab2u(c.response.userHandle):null}});
+}
+async function pkRegister(name){
+  const o=await api("passkey/register/begin",{});
+  const c=await navigator.credentials.create({publicKey:{challenge:u2ab(o.challenge),rp:o.rp,user:{id:u2ab(o.user.id),name:o.user.name,displayName:o.user.displayName},pubKeyCredParams:o.pubKeyCredParams,authenticatorSelection:o.authenticatorSelection,attestation:o.attestation,timeout:o.timeout,excludeCredentials:o.excludeCredentials.map(x=>({type:"public-key",id:u2ab(x.id)}))}});
+  return api("passkey/register/finish",{name,credential:{id:c.id,response:{clientDataJSON:ab2u(c.response.clientDataJSON),attestationObject:ab2u(c.response.attestationObject)}}});
+}
 function loginView(saved){
   $("#app").innerHTML=`<div class="auth"><h1>${saved?"Verification code":"Sign in"}</h1><p>${saved?"Enter the code from your authenticator app.":"Your NAS, from anywhere. Sign in with your account or a device login."}</p>
   <form id="f">${saved?`<label class="field"><span>6-digit code</span><input type="text" id="c" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></label>`:`
   <label class="field"><span>Username</span><input type="text" id="u" autocomplete="username" autocapitalize="off" required></label>
   <label class="field"><span>Password</span><input type="password" id="p" autocomplete="current-password" required></label>`}
-  <button class="btn primary">${saved?"Verify":"Sign in"}</button><div class="err" id="err"></div></form></div>`;
+  <button class="btn primary">${saved?"Verify":"Sign in"}</button>${!saved&&ST.passkey&&pkOk()?`<button class="btn" id="pk" type="button" style="margin-top:8px"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="8" cy="9" r="4"/><path d="M11 12l9 9M17 18l2-2M15 16l2-2"/></svg>Sign in with a passkey</button>`:""}<div class="err" id="err"></div></form></div>`;
   (saved?$("#c"):$("#u")).focus();
+  $("#pk")?.addEventListener("click",async()=>{try{await pkLogin();start()}catch(e){$("#err").textContent=e.name==="NotAllowedError"?"Cancelled.":e.message}});
   $("#f").onsubmit=async e=>{e.preventDefault();const b=saved||{user:$("#u").value.trim(),pass:$("#p").value};if(saved)b.code=$("#c").value.trim();
     try{const r=await api("login",b);if(r.needCode)return loginView(b);start()}catch(err){$("#err").textContent=err.message}};
 }
 /* ================= shell ================= */
 function shell(){
   $("#app").innerHTML=`<header><div class="bar"><div class="logo">Driveport</div>
-    <nav class="tabs" role="tablist"><button role="tab" data-tab="files">Files</button>${ME.device?"":`<button role="tab" data-tab="access">Access</button><button role="tab" data-tab="settings">Settings</button>`}</nav>
+    <nav class="tabs" role="tablist"><button role="tab" data-tab="files">Files</button>${ME.device?"":`<button role="tab" data-tab="access">Users</button><button role="tab" data-tab="settings">Settings</button>`}</nav>
     <div class="user"><span class="who">${esc(ME.user)}</span><button id="logout" title="Sign out" aria-label="Sign out"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l5-5-5-5"/><path d="M15 12H4"/></svg><span class="lbl">Sign out</span></button></div></div></header>
     <div id="notice"></div><main id="main"></main>`;
   $$("[data-tab]").forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render()});
@@ -360,100 +394,155 @@ const OSN={ios:"iPhone / iPad",android:"Android",mac:"Mac",windows:"Windows",lin
 const tsOn=()=>!!(ME.settings.tailscale&&ME.settings.tailscale.enabled),smbOn=()=>tsOn()&&ME.settings.smb!==false,tsHost=()=>(ME.settings.tailscale&&ME.settings.tailscale.host)||"driveport";
 const protoText=d=>[d.proto.webdav&&"WebDAV",d.proto.smb&&"SMB (Tailscale)"].filter(Boolean).join(" + ");
 const plan=(os,base)=>os==="ios"?(smbOn()?(base==="/"?"WebDAV with an app. SMB in the Files app needs a specific folder, not the whole NAS.":"SMB over Tailscale, in the Files app."):"WebDAV with an app. Turn on Tailscale in Settings to use the Files app (SMB)."):os==="android"?"WebDAV with a file manager app.":"WebDAV over HTTPS, built into the system.";
-async function accessView(){
-  $("#main").innerHTML=`<section><div class="secthead"><div><h2>Devices</h2><p>Each device gets its own login to mount the drive. You can block one without affecting the others.</p></div><button class="btn primary" id="adddev">Add device</button></div>
-    <table><thead><tr><th>Device</th><th>Folder</th><th class="col-login">Login</th><th class="col-seen">Last seen</th><th>Access</th><th style="width:44px"></th></tr></thead><tbody id="devs"><tr><td colspan="6" class="empty">Loading…</td></tr></tbody></table>
-    <p class="muted" style="margin-top:12px;font-size:13px">Drive address, the same for every device: <span class="mono">${esc(davURL())}</span> <button class="btn small" id="copy">Copy</button></p></section>
-    <section><div class="secthead"><div><h2>Folder restrictions</h2><p>By default, a device has the same access everywhere in its folder. Add a restriction to limit a folder and its subfolders.</p></div><button class="btn" id="addrule">Add restriction</button></div>
-    <table><thead><tr><th>Folder</th><th>Device</th><th>Access</th><th style="width:44px"></th></tr></thead><tbody id="rules"></tbody></table></section>`;
-  $("#adddev").onclick=()=>addDevice();$("#addrule").onclick=addRule;
-  $("#copy").onclick=()=>navigator.clipboard.writeText(davURL()).then(()=>toast("Address copied"));
-  drawAccess();
+let DV={devices:[],rules:[]},openUser=null;
+const drawAccess=()=>accessView();
+const fetchDV=async()=>(DV=await api("devices"));
+const folderName=b=>!b||b==="/"?"Entire NAS":b.split("/").filter(Boolean).pop();
+const accName=a=>a==="ro"?"Read only":a==="blocked"?"Blocked":"Read and write";
+const ICO={laptop:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19h20"/></svg>',phone:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>',many:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="6" width="13" height="9" rx="1.2"/><path d="M1 18h15"/><rect x="17" y="8" width="6" height="11" rx="1.5"/></svg>'};
+const KINDS=[["ios","iPhone / iPad","phone"],["mac","Mac","laptop"],["windows","Windows","laptop"],["android","Android","phone"],["linux","Linux","laptop"],["multi","Several devices","many"]];
+function accessView(){clearInterval(TST);return openUser?userPage():usersPage()}
+
+/* ---------- users: cards */
+async function usersPage(){
+  $("#main").innerHTML=`<section><div class="secthead"><div><h2>Users</h2><p>One login per person, used on all of their devices. Each user only sees their own folder.</p></div></div>
+    <div class="cards" id="cards"><div class="card skel"></div><div class="card skel"></div></div>
+    <p class="muted" style="margin-top:4px;font-size:13px">Address for every device: <span class="mono">${esc(davURL())}</span> <button class="btn small" id="copy">Copy</button></p></section>
+    <section><div class="secthead"><div><h2>Folder restrictions</h2><p>Limit a folder inside a user's folder (read only, or hidden). Applies to its subfolders.</p></div><button class="btn" id="addrule">Add restriction</button></div>
+    <table><thead><tr><th>Folder</th><th>User</th><th>Access</th><th style="width:44px"></th></tr></thead><tbody id="rules"></tbody></table></section>`;
+  $("#copy").onclick=()=>navigator.clipboard.writeText(davURL()).then(()=>toast("Address copied"));$("#addrule").onclick=addRule;
+  const draw=async()=>{const box=$("#cards");if(!box)return clearInterval(TST);try{await fetchDV()}catch(e){return}
+    const sl=box.scrollLeft;
+    box.innerHTML=`<button class="card new" id="newu"><span class="plus">+</span><b>New user</b><span class="faint">Login, folder and access</span></button>`+DV.devices.map(d=>{const last=d.clients.length?Math.max(...d.clients.map(c=>c.last)):0;return `<button class="card" data-u="${d.id}">
+      <div class="crow"><div class="av">${esc((d.name.trim()[0]||"?").toUpperCase())}</div><span class="badge ${d.online?"on":""}"><span class="dot ${d.online?"ok":""}"></span>${d.online?"Online":"Offline"}</span></div>
+      <b class="nm">${esc(d.name)}</b><span class="faint mono">${esc(d.login)}</span>
+      <span class="faint">${esc(folderName(d.base))} · ${accName(d.access)}</span>
+      <span class="st">${d.online?`${d.online} device${d.online>1?"s":""} connected`:last?`Last seen ${ago(last).toLowerCase()}`:"No device yet"}</span></button>`}).join("");
+    box.scrollLeft=sl;
+    $("#newu").onclick=()=>addUser();$$("[data-u]").forEach(b=>b.onclick=()=>{openUser=b.dataset.u;accessView()});
+    drawRules()};
+  await draw();clearInterval(TST);TST=setInterval(draw,4000);
 }
-let DV={devices:[],rules:[]};
-async function drawAccess(){
-  try{DV=await api("devices")}catch(e){return}
-  $("#devs").innerHTML=DV.devices.length?DV.devices.map(d=>`<tr><td>${esc(d.name)}<div class="faint" style="font-size:12px">${esc(OSN[d.os]||"Other")} · ${esc(protoText(d))}</div></td><td class="mono">${d.base&&d.base!=="/"?esc(d.base):`<span class="muted">Entire drive</span>`}</td><td class="mono col-login">${esc(d.login)}</td><td class="muted col-seen">${ago(d.lastSeen)}</td>
-    <td><select data-dev="${d.id}" aria-label="Access for ${esc(d.name)}">${Object.entries(ACC).map(([k,t])=>`<option value="${k}" ${d.access===k?"selected":""}>${t}</option>`).join("")}</select></td>
-    <td><button class="more" data-m="${d.id}" aria-label="Actions">⋯</button></td></tr>`).join(""):`<tr><td colspan="6" class="empty">No devices yet. Add one to mount the drive in Finder or File Explorer.</td></tr>`;
-  $$("[data-dev]").forEach(s=>s.onchange=async()=>{try{await api("devices/update",{id:s.dataset.dev,access:s.value});toast("Access updated")}catch(e){toast(e.message)}});
-  $$("[data-m]").forEach(b=>b.onclick=e=>{e.stopPropagation();const d=DV.devices.find(x=>x.id===b.dataset.m),r=b.getBoundingClientRect();menu(r.right-180,r.bottom+4,[
-    ["How to connect",()=>creds(d,null,"Connect this device")],
-    ["Connections",()=>protoModal(d)],
-    ["New password",()=>modal(`<h3>New password for ${esc(d.name)}</h3><p>The old one stops working right away.</p><label class="field"><span>Password</span><input type="text" id="np" placeholder="Leave empty to generate a strong one" maxlength="128" autocapitalize="off" autocomplete="off" spellcheck="false"><small>12 characters minimum.</small></label><div class="err" id="nperr"></div><div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">Change</button></div>`,m=>{m.querySelector("#ok").onclick=async()=>{try{const v=m.querySelector("#np").value;const r=await api("devices/reset",{id:d.id,password:v||undefined});closeModal();creds(r.device,r.password,"New password")}catch(e){m.querySelector("#nperr").textContent=e.message}}})],
-    ["Change folder",async()=>{const p=await pickFolder(`Folder for "${d.name}"`,"Choose this folder",d.base||"/");if(p==null)return;try{await api("devices/update",{id:d.id,base:p});toast(p==="/"?"Access to the entire drive":"Folder changed");drawAccess()}catch(e){toast(e.message)}}],
-    ["Rename",()=>ask("Rename device","Name",d.name,"Rename",async v=>{await api("devices/update",{id:d.id,name:v});drawAccess()})],
-    "-",["Remove",()=>confirmBox(`Remove "${d.name}"?`,"Its login will stop working and the drive disconnects on that device.","Remove",async()=>{await api("devices/delete",{id:d.id});drawAccess()}),true]])});
-  const dn=ids=>ids.includes("*")?"All devices":ids.map(id=>DV.devices.find(d=>d.id===id)?.name||"?").join(", ");
-  $("#rules").innerHTML=DV.rules.length?DV.rules.map(r=>`<tr><td class="mono">${esc(r.path)}</td><td>${esc(dn(r.devices))}</td><td><span class="pill ${r.access==="hidden"?"warn":r.access==="rw"?"ok":""}">${RACC[r.access]}</span></td><td><button class="more" data-r="${r.id}" aria-label="Delete" title="Delete restriction">×</button></td></tr>`).join("")
-    :`<tr><td colspan="4" class="empty">No restrictions.</td></tr>`;
-  $$("[data-r]").forEach(b=>b.onclick=async()=>{await api("rules/delete",{id:b.dataset.r});toast("Restriction deleted");drawAccess()});
+function drawRules(){
+  const t=$("#rules");if(!t)return;const dn=ids=>ids.includes("*")?"All users":ids.map(id=>DV.devices.find(d=>d.id===id)?.name||"?").join(", ");
+  t.innerHTML=DV.rules.length?DV.rules.map(r=>`<tr><td class="mono">${esc(r.path)}</td><td>${esc(dn(r.devices))}</td><td><span class="pill ${r.access==="hidden"?"warn":r.access==="rw"?"ok":""}">${RACC[r.access]}</span></td><td><button class="more" data-r="${r.id}" aria-label="Delete" title="Delete restriction">×</button></td></tr>`).join(""):`<tr><td colspan="4" class="empty">No restrictions.</td></tr>`;
+  $$("[data-r]").forEach(b=>b.onclick=async()=>{await api("rules/delete",{id:b.dataset.r});toast("Restriction deleted");fetchDV().then(drawRules)});
 }
-function addDevice(st){
-  st=st||{name:"",os:/iPhone|iPad/.test(navigator.userAgent)?"ios":/Android/.test(navigator.userAgent)?"android":navigator.platform.startsWith("Win")?"windows":/Linux/.test(navigator.platform)?"linux":"mac",access:"rw",base:"/",blocked:[]};
-  const keep=m=>{st.name=m.querySelector("#dn").value;st.os=m.querySelector("#dos").value;st.access=m.querySelector("#da").value;st.login=m.querySelector("#dl").value;st.pass=m.querySelector("#dp").value};
-  const nm=p=>p==="/"?"Entire drive":p;
-  modal(`<h3>Add device</h3><p>Driveport creates a login and password just for this device.</p>
-    <label class="field"><span>Device name</span><input type="text" id="dn" placeholder="e.g. MacBook, Office PC" maxlength="40" value="${esc(st.name)}"></label>
-    <label class="field"><span>Login</span><input type="text" id="dl" placeholder="Leave empty to use the device name" maxlength="32" autocapitalize="off" autocomplete="off" spellcheck="false" value="${esc(st.login||"")}"></label>
-    <label class="field"><span>Password</span><input type="text" id="dp" placeholder="Leave empty to generate a strong one" maxlength="128" autocapitalize="off" autocomplete="off" spellcheck="false" value="${esc(st.pass||"")}"><small>Your own password: 12 characters minimum.</small></label>
-    <label class="field"><span>Device type</span><select id="dos">${["ios","mac","windows","linux","android"].map(k=>`<option value="${k}" ${st.os===k?"selected":""}>${OSN[k]}</option>`).join("")}</select><small id="dplan">${esc(plan(st.os,st.base))}</small></label>
-    <div class="field"><span>Accessible folder</span><div class="pickrow"><span class="mono">${esc(nm(st.base))}</span><button class="btn small" id="dbase">Choose</button></div><small>It will only see this folder and its contents.</small></div>
+
+/* ---------- one user */
+async function userPage(){
+  try{await fetchDV()}catch(e){return}
+  let d=DV.devices.find(x=>x.id===openUser);if(!d){openUser=null;return usersPage()}
+  $("#main").innerHTML=`<div id="upage"><button class="btn small" id="back">← Users</button>
+    <div class="uhead"><div class="av big">${esc((d.name.trim()[0]||"?").toUpperCase())}</div><div style="min-width:0"><h1>${esc(d.name)}</h1><div class="muted"><span class="mono">${esc(d.login)}</span> · ${esc(folderName(d.base))} · ${accName(d.access)}</div></div><div class="spacer"></div><button class="more" id="umenu" aria-label="Actions">⋯</button></div>
+    <div class="box"><div class="srow"><div><div class="t">Devices</div><div class="d">Every device signed in with this login, live.</div></div><button class="btn primary" id="adddev">Add a device</button></div><div id="clist"></div></div>
+    <div class="box" style="margin-top:14px">
+      <div class="srow"><div><div class="t">Folder</div><div class="d mono">${esc(d.base==="/"?"Entire NAS":d.base)}</div></div><button class="btn" id="ufold">Change</button></div>
+      <div class="srow"><div><div class="t">Access</div><div class="d">Blocked: every device of this user is disconnected.</div></div><select id="uacc">${Object.entries(ACC).map(([k,t])=>`<option value="${k}" ${d.access===k?"selected":""}>${t}</option>`).join("")}</select></div>
+      <div class="srow"><div><div class="t">Connections</div><div class="d">${esc(protoText(d))}</div></div><button class="btn" id="uproto">Edit</button></div>
+      <div class="srow"><div><div class="t">Password</div><div class="d">The same on all of this user's devices.</div></div><button class="btn" id="upw">Change</button></div></div></div>`;
+  $("#back").onclick=()=>{openUser=null;accessView()};
+  $("#adddev").onclick=()=>wizard(d);
+  $("#ufold").onclick=async()=>{const p=await pickFolder(`Folder for "${d.name}"`,"Choose this folder",d.base||"/");if(p==null)return;try{await api("devices/update",{id:d.id,base:p});toast("Folder changed");userPage()}catch(e){toast(e.message)}};
+  $("#uacc").onchange=async e=>{try{await api("devices/update",{id:d.id,access:e.target.value});toast("Access updated");userPage()}catch(er){toast(er.message)}};
+  $("#uproto").onclick=()=>protoModal(d);
+  $("#upw").onclick=()=>pwModal(d);
+  $("#umenu").onclick=e=>{e.stopPropagation();const r=e.currentTarget.getBoundingClientRect();menu(r.right-180,r.bottom+4,[
+    ["Rename",()=>ask("Rename user","Name",d.name,"Rename",async v=>{await api("devices/update",{id:d.id,name:v});userPage()})],
+    "-",["Remove user",()=>confirmBox(`Remove "${d.name}"?`,"Their login stops working on every device.","Remove",async()=>{await api("devices/delete",{id:d.id});openUser=null;accessView()}),true]])};
+  const drawC=async()=>{if(!$("#clist"))return clearInterval(TST);try{await fetchDV()}catch(e){return}d=DV.devices.find(x=>x.id===openUser)||d;
+    $("#clist").innerHTML=d.clients.length?d.clients.slice().sort((a,b)=>b.last-a.last).map(c=>`<div class="srow"><div class="dev">${c.os==="iPhone"||c.os==="Android"||c.os==="iPad"?ICO.phone:ICO.laptop}</div><div><div class="t"><span class="dot ${c.online?"ok":""}"></span>${esc(c.os)} <span class="faint">· ${c.kind==="web"?"browser":"drive"}</span></div><div class="d">${c.online?"Connected now":`Last seen ${ago(c.last).toLowerCase()}`} · added ${fdate(c.first).toLowerCase()}</div></div><button class="btn small" data-fg="${c.id}">Forget</button></div>`).join(""):`<div class="empty" style="padding:22px 8px">No device yet. Click <b>Add a device</b>: the assistant shows what to type and tells you when it is connected.</div>`;
+    $$("[data-fg]").forEach(b=>b.onclick=async()=>{await api("devices/clients/forget",{id:d.id,client:b.dataset.fg});drawC()})};
+  await drawC();clearInterval(TST);TST=setInterval(drawC,4000);
+}
+function pwModal(d,after){
+  modal(`<h3>New password for ${esc(d.name)}</h3><p>The old one stops working on all of this user's devices.</p><label class="field"><span>Password</span><input type="text" id="np" placeholder="Leave empty to generate a strong one" maxlength="128" autocapitalize="off" autocomplete="off" spellcheck="false"><small>12 characters minimum.</small></label><div class="err" id="nperr"></div><div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">Change</button></div>`,m=>{
+    m.querySelector("#ok").onclick=async()=>{try{const v=m.querySelector("#np").value;const r=await api("devices/reset",{id:d.id,password:v||undefined});closeModal();if(after)after(r.password);else{toast("Password changed");showPw(r.device,r.password)}}catch(e){m.querySelector("#nperr").textContent=e.message}}});
+}
+function showPw(d,pw){modal(`<h3>Password changed</h3><p>Write it down now: it won't be shown again.</p><div class="cred"><small>Login</small><span class="mono">${esc(d.login)}</span></div><div class="cred"><small>Password</small><span class="mono">${esc(pw)}</span><button class="btn small" id="cp">Copy</button></div><div class="actions"><button class="btn primary" data-close>Done</button></div>`,m=>m.querySelector("#cp").onclick=()=>navigator.clipboard.writeText(pw).then(()=>toast("Password copied")))}
+
+/* ---------- new user */
+function addUser(st){
+  st=st||{name:"",login:"",pass:"",access:"rw",base:"/",blocked:[]};
+  const keep=m=>{st.name=m.querySelector("#dn").value;st.login=m.querySelector("#dl").value;st.pass=m.querySelector("#dp").value;st.access=m.querySelector("#da").value};
+  modal(`<h3>New user</h3><p>One login and password for all of their devices.</p>
+    <label class="field"><span>Name</span><input type="text" id="dn" placeholder="e.g. Me, Family, School" maxlength="40" value="${esc(st.name)}"></label>
+    <label class="field"><span>Login</span><input type="text" id="dl" placeholder="Leave empty to use the name" maxlength="32" autocapitalize="off" autocomplete="off" spellcheck="false" value="${esc(st.login)}"></label>
+    <label class="field"><span>Password</span><input type="text" id="dp" placeholder="Leave empty to generate a strong one" maxlength="128" autocapitalize="off" autocomplete="off" spellcheck="false" value="${esc(st.pass)}"><small>12 characters minimum.</small></label>
+    <div class="field"><span>Folder</span><div class="pickrow"><span class="mono">${esc(folderName(st.base))}</span><button class="btn small" id="dbase">Choose</button></div><small>The user only sees this folder and what it contains.</small></div>
     <label class="field"><span>Access</span><select id="da"><option value="rw" ${st.access==="rw"?"selected":""}>Read and write</option><option value="ro" ${st.access==="ro"?"selected":""}>Read only</option></select></label>
-    <div class="field"><span>Blocked folders</span>${st.blocked.map((p,i)=>`<div class="pickrow"><span class="mono">${esc(p)}</span><button class="btn small" data-unb="${i}">Remove</button></div>`).join("")}<button class="btn small" id="dblock">Block a folder</button><small>Hidden from this device, subfolders included.</small></div>
+    <div class="field"><span>Blocked folders</span>${st.blocked.map((p,i)=>`<div class="pickrow"><span class="mono">${esc(p)}</span><button class="btn small" data-unb="${i}">Remove</button></div>`).join("")}<button class="btn small" id="dblock">Block a folder</button><small>Hidden from this user, subfolders included.</small></div>
     <div class="err" id="derr"></div><div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">Create</button></div>`,m=>{
-    m.querySelector("#dos").onchange=()=>{keep(m);m.querySelector("#dplan").textContent=plan(st.os,st.base)};
-    m.querySelector("#dbase").onclick=async()=>{keep(m);const p=await pickFolder("Accessible folder","Choose this folder",st.base);if(p!=null){st.base=p;st.blocked=st.blocked.filter(x=>x!==p&&(p==="/"||x.startsWith(p+"/")))}addDevice(st)};
+    m.querySelector("#dbase").onclick=async()=>{keep(m);const p=await pickFolder("Folder","Choose this folder",st.base);if(p!=null){st.base=p;st.blocked=st.blocked.filter(x=>x!==p&&(p==="/"||x.startsWith(p+"/")))}addUser(st)};
     m.querySelector("#dblock").onclick=async()=>{keep(m);const p=await pickFolder("Folder to block","Block this folder",st.base);
-      if(p!=null){if(p===st.base||(st.base!=="/"&&!p.startsWith(st.base+"/")))toast("Choose a subfolder of the accessible folder.");else if(!st.blocked.includes(p))st.blocked.push(p)}addDevice(st)};
-    m.querySelectorAll("[data-unb]").forEach(b=>b.onclick=()=>{keep(m);st.blocked.splice(+b.dataset.unb,1);addDevice(st)});
+      if(p!=null){if(p===st.base||(st.base!=="/"&&!p.startsWith(st.base+"/")))toast("Choose a subfolder of the user's folder.");else if(!st.blocked.includes(p))st.blocked.push(p)}addUser(st)};
+    m.querySelectorAll("[data-unb]").forEach(b=>b.onclick=()=>{keep(m);st.blocked.splice(+b.dataset.unb,1);addUser(st)});
     m.querySelector("#ok").onclick=async()=>{keep(m);const n=st.name.trim();if(!n)return m.querySelector("#dn").focus();
-      try{const r=await api("devices/create",{name:n,os:st.os,access:st.access,base:st.base,login:(st.login||"").trim()||undefined,password:st.pass||undefined});
+      try{const r=await api("devices/create",{name:n,os:"autre",access:st.access,base:st.base,login:st.login.trim()||undefined,password:st.pass||undefined});
         for(const p of st.blocked)await api("rules/save",{path:p,access:"hidden",devices:[r.device.id]});
-        closeModal();drawAccess();creds(r.device,r.password,"Device added")}catch(e){m.querySelector("#derr").textContent=e.message}}});
+        closeModal();openUser=r.device.id;await userPage();wizard(r.device,r.password)}catch(e){m.querySelector("#derr").textContent=e.message}}});
 }
-function creds(d,pw,title){
-  const u=davURL(),https=location.protocol==="https:",host=tsHost(),share=d.share;
-  const win=`net use * "${u}" /user:${d.login} "${pw||"PASSWORD"}" /persistent:yes`;
-  const notes=[];
-  if(d.proto.smb){
-    notes.push(`<div class="note"><b>SMB over Tailscale.</b> Tailscale must be on, on this device. Share: <span class="mono">${esc(share)}</span>.</div>`);
-    if(d.os==="ios")notes.push(`<div class="note"><b>iPhone / iPad:</b> Files → ⋯ → Connect to Server, enter <span class="code">smb://${esc(host)}</span>then Registered User, with the login and password below.</div>`);
-    else if(d.os==="windows")notes.push(`<div class="note"><b>Windows:</b> File Explorer → address bar: <span class="code">\\\\${esc(host)}\\${esc(share)}</span></div>`);
-    else notes.push(`<div class="note"><b>Mac / Linux:</b> connect to <span class="code">smb://${esc(host)}/${esc(share)}</span></div>`);
-  }
-  if(d.proto.webdav){
-    if(d.os==="ios")notes.push(`<div class="note"><b>iPhone / iPad:</b> in Safari, open <span class="mono">${esc(location.host)}</span> and sign in with this login and password, then Share → Add to Home Screen: Driveport opens like an app, limited to this device's folder. To see the drive inside the Files app, use a WebDAV app (FE File Explorer, Owlfiles…) with the same address and login.</div>`);
-    else if(d.os==="android")notes.push(`<div class="note"><b>Android:</b> in Chrome, open <span class="mono">${esc(location.host)}</span>, sign in with this login and password, then ⋮ → Add to Home screen. For a drive in your file manager, add a WebDAV server with the same address and login.</div>`);
-    else{
-      notes.push(`<div class="note"><b>Mac:</b> Finder → Go → Connect to Server, paste the address, then enter the login and password.</div>`);
-      notes.push(`<div class="note"><b>Windows${https?"":" (HTTPS required, use your domain)"}:</b> in PowerShell, once as administrator, to allow files larger than 50 MB:
-      <span class="code">reg add HKLM\\SYSTEM\\CurrentControlSet\\Services\\WebClient\\Parameters /v FileSizeLimitInBytes /t REG_DWORD /d 4294967295 /f; Restart-Service WebClient</span>then, to mount the drive:<span class="code">${esc(win)}</span></div>`);
-      notes.push(`<div class="note"><b>Linux:</b> use any WebDAV client (davfs2, GNOME Files, Dolphin…).</div>`);
-    }
-    notes.push(`<div class="note">Through a Cloudflare tunnel, a file copied to the drive over WebDAV is limited to 100 MB. For larger files, use Upload in the Files tab.</div>`);
-  }
-  modal(`<h3>${esc(title)}</h3><p>${pw?"Write the password down now: it won't be shown again.":"The password can no longer be shown. If you lost it, generate a new one."}</p>
-    ${d.proto.webdav?`<div class="cred"><small>Address</small><span class="mono">${esc(u)}</span></div>`:""}
-    ${d.proto.smb?`<div class="cred"><small>SMB server</small><span class="mono">smb://${esc(host)}</span></div>`:""}
+
+/* ---------- add a device: assistant that waits for the connection */
+function wizard(d,pw){
+  modal(`<h3>Add a device to ${esc(d.name)}</h3><p>What are you connecting?</p><div class="kinds">${KINDS.map(([k,t,i])=>`<button class="kind" data-k="${k}">${ICO[i]}<span>${t}</span></button>`).join("")}</div>
+    <div class="actions"><button class="btn" data-close>Cancel</button></div>`,m=>m.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>wizardStep(d,b.dataset.k,pw)));
+}
+function stepsFor(k,d){
+  const host=location.host,u=davURL(),li=`<b class="mono">${esc(d.login)}</b>`;
+  const smb=d.proto.smb&&smbOn();
+  const S={
+    ios:smb?[`Turn on the <b>Tailscale</b> app.`,`Files → ⋯ → <b>Connect to Server</b>: <span class="mono">smb://${esc(tsHost())}</span>`,`<b>Registered User</b>, login ${li} and the password.`]
+      :[`Open <b>Safari</b> and go to <span class="mono">${esc(host)}</span>`,`Sign in with ${li} and the password.`,`Share → <b>Add to Home Screen</b>: it opens like an app.`],
+    mac:[`Finder → Go → <b>Connect to Server</b> (⌘K)`,`Type <span class="mono">${esc(u)}</span> → Connect`,`Login ${li} and the password → Connect.`],
+    windows:[`File Explorer → This PC → ⋯ → <b>Map network drive</b>`,`Folder: <span class="mono">${esc(u)}</span>, tick <b>Connect using different credentials</b>`,`Finish, then login ${li} and the password.`],
+    android:[`Open <b>Chrome</b> and go to <span class="mono">${esc(host)}</span>`,`Sign in with ${li} and the password.`,`⋮ → <b>Add to Home screen</b>.`],
+    linux:[`Files → Other Locations → <b>Connect to Server</b>`,`Type <span class="mono">davs://${esc(host)}</span>`,`Login ${li} and the password.`],
+    multi:[`On each device, connect to <span class="mono">${esc(u)}</span> (or open it in a browser on a phone)`,`Use login ${li} and the password.`,`Each device appears below as soon as it connects.`]};
+  return S[k];
+}
+function wizardStep(d,k,pw){
+  const name=KINDS.find(x=>x[0]===k)[1],multi=k==="multi";
+  const before=new Map(d.clients.map(c=>[c.id,c.online]));const seen=new Set();
+  modal(`<h3>${multi?"Connect your devices":`Connect a ${esc(name)}`}</h3>
+    <div class="cred"><small>Address</small><span class="mono">${esc(k==="ios"&&d.proto.smb&&smbOn()?"smb://"+tsHost():davURL())}</span></div>
     <div class="cred"><small>Login</small><span class="mono">${esc(d.login)}</span></div>
-    ${pw?`<div class="cred"><small>Password</small><span class="mono">${esc(pw)}</span><button class="btn small" id="cp">Copy</button></div>`:""}
-    ${notes.join("")}
-    <div class="actions"><button class="btn primary" data-close>Done</button></div>`,m=>{m.querySelector("#cp")?.addEventListener("click",()=>navigator.clipboard.writeText(pw).then(()=>toast("Password copied")))});
+    <div class="cred"><small>Password</small>${pw?`<span class="mono">${esc(pw)}</span><button class="btn small" id="cp">Copy</button>`:`<span class="muted">The one set for this user.</span><button class="btn small" id="npw">New one</button>`}</div>
+    <ol class="steps">${stepsFor(k,d).map(s=>`<li>${s}</li>`).join("")}</ol>
+    ${k==="windows"?`<details class="note"><summary>Files larger than 50 MB on Windows</summary>Once, in PowerShell as administrator:<span class="code">reg add HKLM\\SYSTEM\\CurrentControlSet\\Services\\WebClient\\Parameters /v FileSizeLimitInBytes /t REG_DWORD /d 4294967295 /f; Restart-Service WebClient</span></details>`:""}
+    <div class="wait" id="wait"><span class="pulse"></span><span>Waiting for ${multi?"devices":"the device"} to connect…</span></div><div id="got"></div>
+    <div class="actions"><button class="btn" id="wback">Back</button><button class="btn ${multi?"primary":""}" id="wdone">${multi?"Done":"Close"}</button></div>`,m=>{
+    m.querySelector("#cp")?.addEventListener("click",()=>navigator.clipboard.writeText(pw).then(()=>toast("Password copied")));
+    m.querySelector("#npw")?.addEventListener("click",()=>{clearInterval(W);pwModal(d,p=>wizardStep(d,k,p))});
+    m.querySelector("#wback").onclick=()=>{clearInterval(W);wizard(d,pw)};
+    m.querySelector("#wdone").onclick=()=>{clearInterval(W);closeModal();if(openUser)userPage()};
+  });
+  const W=setInterval(async()=>{if(!document.querySelector("#wait"))return clearInterval(W);let v;try{v=await api("devices")}catch(e){return}
+    const u=v.devices.find(x=>x.id===d.id);if(!u)return;
+    const fresh=u.clients.filter(c=>c.online&&!seen.has(c.id)&&(!before.has(c.id)||before.get(c.id)===false));
+    for(const c of fresh){seen.add(c.id);
+      if(!multi){clearInterval(W);closeModal();connected(u,c);return}
+      $("#got").insertAdjacentHTML("beforeend",`<div class="gotone"><span class="ok-ic">✓</span><b>${esc(c.os)}</b> connected <span class="faint">· ${c.kind==="web"?"browser":"drive"}</span></div>`)}
+  },2000);
 }
+function connected(u,c){
+  modal(`<div class="done"><div class="big-ok">✓</div><h3>Connected!</h3><p><b>${esc(c.os)}</b> is now connected to ${esc(u.name)}${c.kind==="web"?" in the browser":" as a drive"}.</p></div><div class="actions" style="justify-content:center"><button class="btn primary" data-close>Great</button></div>`);
+  if(openUser)userPage();
+}
+
 function protoModal(d){
   const smbAvail=smbOn()&&d.smbOk,why=!tsOn()?"Turn on Tailscale in Settings first.":ME.settings.smb===false?"Turn on SMB in Settings first.":d.smbOk?"":d.smbWhy;
-  modal(`<h3>Connections for ${esc(d.name)}</h3><p>Turn on only what this device needs.</p>
+  modal(`<h3>Connections for ${esc(d.name)}</h3><p>Turn on only what this user needs.</p>
     <label class="srow" style="cursor:pointer"><div><div class="t">WebDAV over HTTPS</div><div class="d">Through your domain. Built into Mac, Windows and Linux; apps on iPhone and Android.</div></div><input type="checkbox" id="pw1" ${d.proto.webdav?"checked":""}></label>
     <label class="srow" style="cursor:${smbAvail?"pointer":"default"}"><div><div class="t">SMB over Tailscale</div><div class="d">${smbAvail?"Only inside your Tailscale network. The Files app on iPhone and iPad uses this one."+(d.proto.smb?"":" Turning it on generates a new password."):esc(why)}</div></div><input type="checkbox" id="pw2" ${d.proto.smb?"checked":""} ${smbAvail||d.proto.smb?"":"disabled"}></label>
     <div class="err" id="perr"></div><div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">Save</button></div>`,m=>{
-    m.querySelector("#ok").onclick=async()=>{try{const r=await api("devices/protocols",{id:d.id,webdav:m.querySelector("#pw1").checked,smb:m.querySelector("#pw2").checked});closeModal();drawAccess();if(r.password)creds(r.device,r.password,"New password");else toast("Connections saved")}catch(e){m.querySelector("#perr").textContent=e.message}}});
+    m.querySelector("#ok").onclick=async()=>{try{const r=await api("devices/protocols",{id:d.id,webdav:m.querySelector("#pw1").checked,smb:m.querySelector("#pw2").checked});closeModal();drawAccess();if(r.password)showPw(r.device,r.password);else toast("Connections saved")}catch(e){m.querySelector("#perr").textContent=e.message}}});
 }
 async function addRule(){
   const p=await pickFolder("Choose a folder","Choose this folder");if(p==null)return;
-  if(p==="/")return toast("Choose a subfolder. For the entire drive, change the device's access.");
+  if(p==="/")return toast("Choose a subfolder. For the entire drive, change the user's access.");
   modal(`<h3>Restriction on <span class="mono">${esc(p)}</span></h3><p>Also applies to its subfolders.</p>
-    <label class="field"><span>Device</span><select id="rd"><option value="*">All devices</option>${DV.devices.map(d=>`<option value="${esc(d.id)}">${esc(d.name)}</option>`).join("")}</select></label>
+    <label class="field"><span>User</span><select id="rd"><option value="*">All users</option>${DV.devices.map(d=>`<option value="${esc(d.id)}">${esc(d.name)}</option>`).join("")}</select></label>
     <label class="field"><span>Access</span><select id="ra"><option value="ro">Read only</option><option value="hidden">No access (hidden folder)</option><option value="rw">Read and write (exception)</option></select></label>
     <div class="err" id="rerr"></div><div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">Add</button></div>`,m=>{
     m.querySelector("#ok").onclick=async()=>{try{await api("rules/save",{path:p,access:m.querySelector("#ra").value,devices:[m.querySelector("#rd").value]});closeModal();toast("Restriction added");drawAccess()}catch(e){m.querySelector("#rerr").textContent=e.message}}});
@@ -477,7 +566,10 @@ async function settingsView(){
       <div class="srow"><div><div class="t">Trash contents</div><div class="d" id="tcount">…</div></div><button class="btn" id="topen">Open</button></div></div>
     <h2 style="margin-top:28px">Account</h2><div class="box">
       <div class="srow"><div><div class="t">Two-factor authentication</div><div class="d">${ME.totp?"On: a code is required at every sign-in.":"Recommended if Driveport is reachable from the Internet."}</div></div>${ME.totp?`<button class="btn" id="totpoff">Turn off</button>`:`<button class="btn primary" id="totpon">Turn on</button>`}</div>
+      <div class="srow"><div><div class="t">Passkeys</div><div class="d">${(ME.passkeys||[]).length?ME.passkeys.map(k=>`<span class="pkrow">${esc(k.name)} <span class="faint">· ${k.used?"used "+ago(k.used).toLowerCase():"added "+fdate(k.created).toLowerCase()}</span> <button class="btn small" data-pkdel="${esc(k.id)}">Remove</button></span>`).join(""):"Sign in with Face ID, Touch ID or Windows Hello instead of your password."}</div></div>${pkOk()?`<button class="btn" id="pkadd">Add a passkey</button>`:`<span class="faint" style="font-size:12px">Needs HTTPS</span>`}</div>
       <div class="srow"><div><div class="t">Password</div><div class="d">Other sessions are signed out when it changes.</div></div><button class="btn" id="chpw">Change</button></div></div></div>`;
+  $("#pkadd")?.addEventListener("click",()=>ask("Add a passkey","Name for this passkey",/iPhone|iPad/.test(navigator.userAgent)?"iPhone":/Mac/.test(navigator.platform)?"Mac":/Win/.test(navigator.platform)?"Windows PC":"Passkey","Add",async v=>{try{ME=await pkRegister(v)}catch(e){throw new Error(e.name==="NotAllowedError"?"Cancelled.":e.name==="InvalidStateError"?"This device already has a passkey for Driveport.":e.message)}toast("Passkey added");setTimeout(settingsView,50)}));
+  $$("[data-pkdel]").forEach(b=>b.onclick=()=>confirmBox("Remove this passkey?","You can still sign in with your password.","Remove",async()=>{ME=await api("passkey/delete",{id:b.dataset.pkdel});settingsView()}));
   
   $("#vol").onchange=e=>saveSet({volume:e.target.value.trim()});
   $("#ts").onchange=async e=>{await saveSet({tailscale:{enabled:e.target.checked}});settingsView()};

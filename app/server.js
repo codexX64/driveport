@@ -7,6 +7,8 @@ const path = require('path');
 const crypto = require('crypto');
 const { pipeline } = require('stream/promises');
 const SMB = require('./smb');
+const PK = require('./passkey');
+const PKS = PK.makeStore();
 
 const APP_DIR = process.env.DRIVEPORT_APP_DIR || __dirname;
 const VERSION = (() => { try { return fs.readFileSync(path.join(APP_DIR, 'VERSION'), 'utf8').trim(); } catch { return '2.1.0'; } })();
@@ -277,6 +279,25 @@ async function serveFile(req, res, abs, st, { inline = false, name, who, rel } =
 }
 
 // ================================================================ WEB API
+// ---------- passkeys: the site's own origin and RP ID
+const rpOf = req => { const host = String(req.headers.host || '').toLowerCase(); const name = host.replace(/:\d+$/, ''); if (!/^[a-z0-9.-]+$/.test(name)) throw E(400, 'invalid host'); return { rpId: name, origin: `${isHttps(req) ? 'https' : 'http'}://${host}` }; };
+const ownerSession = (req, res, ip, via) => {
+  const tok = rid(32);
+  SESS[sha256(tok)] = { exp: Date.now() + SESSION_DAYS * 864e5, created: Date.now(), ua: String(req.headers['user-agent'] || '').slice(0, 160), ip };
+  saveSess(); setCookie(req, res, tok, SESSION_DAYS * 86400); act('web', via, ip, 0);
+};
+// ---------- devices seen for each user (one per client program), shown live in Users
+const osFromUA = ua => /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Windows|Microsoft-WebDAV/i.test(ua) ? 'Windows' : /Macintosh|WebDAVFS|Mac OS X/.test(ua) ? 'Mac' : /Linux|davfs|gvfs|KIO|X11/i.test(ua) ? 'Linux' : /CFNetwork|Darwin/.test(ua) ? 'Apple device' : 'Device';
+function trackClient(dev, req, kind) {
+  const ua = String(req.headers['user-agent'] || '').slice(0, 200), now = Date.now();
+  const id = sha256(kind + '|' + ua).slice(0, 12);
+  dev.clients = dev.clients || [];
+  let c = dev.clients.find(x => x.id === id);
+  if (!c) { c = { id, kind, os: osFromUA(ua), first: now, last: 0 }; dev.clients.push(c); dev.clients.sort((a, b) => b.last - a.last); dev.clients.splice(20); act(dev.name, 'new device', `${c.os} (${kind === 'web' ? 'browser' : 'drive'})`, 0); saveSoon(); }
+  if (now - c.last > 60e3) saveSoon();
+  c.last = now; c.ip = clientIP(req);
+}
+const ONLINE_MS = 120e3;
 // a device's folder is its root: device paths <-> NAS paths
 const devBaseOf = dev => normRel((dev && dev.base) || '/');
 const devToNas = (dev, r) => { const b = devBaseOf(dev); r = normRel(r || '/'); return b === '/' ? r : (r === '/' ? b : b + r); };
@@ -305,7 +326,7 @@ function setCookie(req, res, tok, maxAge) {
   res.setHeader('Set-Cookie', `dp=${tok}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${isHttps(req) ? '; Secure' : ''}`);
 }
 const protoOf = d => d.proto || { webdav: true, smb: false };
-const pubDevice = d => { const el = SMB.smbEligible(S, d, smbHelpers()); return { id: d.id, name: d.name, login: d.login, os: d.os || '', access: d.access, created: d.created, lastSeen: d.lastSeen || 0, lastIp: d.lastIp || '', base: d.base || '/', proto: protoOf(d), smbOk: el.ok, smbWhy: el.why || '', share: SMB.shareName(d.login) }; };
+const pubDevice = d => { const el = SMB.smbEligible(S, d, smbHelpers()), now = Date.now(); const clients = (d.clients || []).map(c => ({ id: c.id, os: c.os, kind: c.kind, first: c.first, last: c.last, online: now - c.last < ONLINE_MS })); return { id: d.id, name: d.name, login: d.login, os: d.os || '', access: d.access, created: d.created, lastSeen: d.lastSeen || 0, lastIp: d.lastIp || '', base: d.base || '/', proto: protoOf(d), smbOk: el.ok, smbWhy: el.why || '', share: SMB.shareName(d.login), clients, online: clients.filter(c => c.online).length }; };
 const OSES = ['ios', 'android', 'mac', 'windows', 'linux', 'autre'];
 // most secure connection that works natively on each kind of device
 const defaultProto = (os, d) => (os === 'ios' && SMB.smbOn(S) && SMB.smbEligible(S, d, smbHelpers()).ok) ? { webdav: false, smb: true } : { webdav: true, smb: false };
@@ -333,7 +354,21 @@ async function api(req, res, url) {
   if (req.method !== 'GET' && req.headers['x-dp'] !== '1') throw E(403, 'request refused');
   // ---------- unauthenticated
   if (p === '/status') {
-    return send(res, 200, { version: VERSION, setup: !!S.owner, needSetupCode: !S.owner && viaInternet(req), user: session(req) ? S.owner.user : null });
+    return send(res, 200, { version: VERSION, setup: !!S.owner, needSetupCode: !S.owner && viaInternet(req), user: session(req) ? S.owner.user : null, passkey: !!(S.owner && (S.owner.passkeys || []).length) });
+  }
+  if (p === '/passkey/login/begin' && req.method === 'POST') {
+    if (!S.owner || !(S.owner.passkeys || []).length) throw E(404, 'no passkey');
+    if (!rlCheck('login:' + ip, 8, 900e3)) throw E(429, 'too many attempts, try again in 15 minutes');
+    return send(res, 200, PK.loginOptions(PKS, rpOf(req)));
+  }
+  if (p === '/passkey/login/finish' && req.method === 'POST') {
+    if (!S.owner) throw E(409, 'not set up yet');
+    if (!rlCheck('login:' + ip, 8, 900e3)) throw E(429, 'too many attempts, try again in 15 minutes');
+    const b = await readJSONBody(req);
+    try { PK.loginFinish(PKS, rpOf(req), b, S.owner.passkeys || []); }
+    catch (e) { rlHit('login:' + ip, 900e3); act('web', 'passkey sign-in refused', ip, 0, false, e.message); throw E(401, 'passkey refused: ' + e.message); }
+    save(); ownerSession(req, res, ip, 'passkey sign-in');
+    return send(res, 200, { ok: true });
   }
   if (p === '/setup' && req.method === 'POST') {
     if (S.owner) throw E(409, 'already set up');
@@ -360,7 +395,7 @@ async function api(req, res, url) {
         const tok = rid(32);
         SESS[sha256(tok)] = { exp: Date.now() + SESSION_DAYS * 864e5, created: Date.now(), ua: String(req.headers['user-agent'] || '').slice(0, 160), ip, dev: d.id };
         saveSess(); setCookie(req, res, tok, SESSION_DAYS * 86400);
-        act(d.name, 'web sign-in', ip, 0);
+        act(d.name, 'web sign-in', ip, 0); trackClient(d, req, 'web');
         return send(res, 200, { ok: true });
       }
       rlHit('login:' + ip, 900e3); act('web', 'sign-in refused', ip, 0, false); throw E(401, 'wrong username or password');
@@ -383,6 +418,7 @@ async function api(req, res, url) {
   if (!sess) throw E(401, 'not signed in');
   const dev = sessDev(sess);
   if (dev && !DEV_API.has(p)) throw E(403, 'not available with a device login');
+  if (dev) trackClient(dev, req, 'web');
   const who = dev ? dev.name : 'web';
   const need = (rel, lvl) => { if (!dev) return; const a = access(dev, rel); if (a < lvl) throw a === 0 ? E(404, 'not found') : E(403, 'this device has read-only access here'); };
   const b = req.method === 'POST' ? await readJSONBody(req) : null;
@@ -519,6 +555,11 @@ async function api(req, res, url) {
       authCache.clear(); save(); act(who, 'connections changed', `${d.name} → ${[webdav && 'WebDAV', smb && 'SMB'].filter(Boolean).join(' + ')}`);
       return send(res, 200, { device: pubDevice(d), password: pw });
     }
+    case '/devices/clients/forget': {
+      const d = S.devices.find(x => x.id === b.id); if (!d) throw E(404, 'unknown device');
+      d.clients = (d.clients || []).filter(c => c.id !== b.client); save();
+      return send(res, 200, { device: pubDevice(d) });
+    }
     case '/smb/status': return send(res, 200, Object.assign({ enabled: SMB.smbOn(S), host: S.settings.tailscale.host }, SMB.smbStatus(CONF)));
     case '/tailscale/status': return send(res, 200, Object.assign({ enabled: !!S.settings.tailscale.enabled, smb: SMB.smbOn(S) ? SMB.smbStatus(CONF) : null }, SMB.tailscaleStatus(CONF)));
     case '/tailscale/unlink': S.settings.tailscale = Object.assign({}, S.settings.tailscale, { enabled: false, logout: Date.now() }); save(); act(who, 'Tailscale unlinked', '-'); return send(res, 200, meJSON(req, sess));
@@ -580,6 +621,20 @@ async function api(req, res, url) {
       S.owner.totp = sec; S.owner.totpLast = c; delete S.owner.totpPending; save(); act(who, 'two-factor authentication on', '-');
       return send(res, 200, meJSON(req, sess));
     }
+    case '/passkey/register/begin': {
+      if (!S.owner.pkUser) { S.owner.pkUser = PK.b64u(crypto.randomBytes(16)); save(); }
+      return send(res, 200, PK.registerOptions(PKS, Object.assign(rpOf(req), { userId: S.owner.pkUser, userName: S.owner.user, exclude: (S.owner.passkeys || []).map(k => k.id) })));
+    }
+    case '/passkey/register/finish': {
+      let key; try { key = PK.registerFinish(PKS, rpOf(req), b.credential || {}); } catch (e) { throw E(400, 'passkey not added: ' + e.message); }
+      key.name = String(b.name || 'Passkey').trim().slice(0, 40) || 'Passkey';
+      S.owner.passkeys = (S.owner.passkeys || []).filter(k => k.id !== key.id).concat(key); save(); act(who, 'passkey added', key.name);
+      return send(res, 200, meJSON(req, sess));
+    }
+    case '/passkey/delete': {
+      S.owner.passkeys = (S.owner.passkeys || []).filter(k => k.id !== b.id); save(); act(who, 'passkey removed', '-');
+      return send(res, 200, meJSON(req, sess));
+    }
     case '/totp/disable': {
       if (!S.owner.totp) return send(res, 200, meJSON(req, sess));
       if (!totpCheck(S.owner.totp, b.code, 0)) throw E(400, 'wrong code');
@@ -602,6 +657,7 @@ async function diskInfo() {
 function meJSON(req, sess) {
   return {
     user: S.owner.user, totp: !!S.owner.totp, root: S.root, rootName: S.volume, volume: S.volume,
+    passkeys: (S.owner.passkeys || []).map(k => ({ id: k.id, name: k.name, created: k.created, used: k.used || 0 })),
     settings: S.settings, version: VERSION, devices: S.devices.length, pending: 0,
   };
 }
@@ -668,6 +724,7 @@ async function davAuth(req) {
     authCache.set(ck, { id: d.id, exp: Date.now() + 600e3 }); dev = d;
   }
   if (protoOf(dev).webdav === false) { act(dev.name, 'drive: WebDAV is off for this device', ip, 0, false); return null; }
+  trackClient(dev, req, 'drive');
   if (Date.now() - (dev.lastSeen || 0) > 60e3) { dev.lastSeen = Date.now(); dev.lastIp = ip; if (/Darwin|Mac/i.test(req.headers['user-agent'] || '') && dev.os === 'autre') dev.os = 'mac'; if (/Microsoft/i.test(req.headers['user-agent'] || '') && dev.os === 'autre') dev.os = 'windows'; saveSoon(); }
   return dev;
 }
