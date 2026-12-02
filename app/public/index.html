@@ -152,14 +152,15 @@ td select{height:30px}
 .av{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);font-weight:600;flex:none}.av.big{width:52px;height:52px;font-size:20px}
 .badge{font-size:12px;color:var(--ink3);display:inline-flex;align-items:center}.badge.on{color:var(--ok)}
 .uhead{display:flex;align-items:center;gap:14px;margin:18px 0 18px}.uhead h1{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dev{width:30px;color:var(--ink3);flex:none}.dev svg{width:24px;height:24px}
+.srow>div.dev:first-child{flex:none;width:30px;color:var(--ink3)}.srow>div.dev+div{flex:1;min-width:0}.dev svg{width:24px;height:24px}
 .kinds{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:6px}.kind{display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 8px;border:1px solid var(--line);border-radius:12px;background:var(--bg);cursor:pointer;color:var(--ink);font:inherit;font-weight:500}.kind:hover{border-color:var(--accent);background:var(--accent-soft)}.kind svg{width:30px;height:30px;color:var(--accent)}
 .steps{margin:12px 0 4px;padding-left:20px;line-height:1.7}.steps li{margin-bottom:4px}
 details.note summary{cursor:pointer;font-weight:500}
 .wait{display:flex;align-items:center;gap:10px;margin-top:14px;padding:12px;border-radius:var(--r);background:var(--accent-soft);color:var(--accent);font-weight:500}
 .pulse{width:10px;height:10px;border-radius:50%;background:var(--accent);animation:pl 1.2s ease-out infinite;flex:none}@keyframes pl{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 60%,transparent)}100%{box-shadow:0 0 0 12px transparent}}
 .gotone{display:flex;align-items:center;gap:8px;margin-top:8px;padding:8px 12px;border-radius:var(--r);background:var(--ok-soft)}.ok-ic{color:var(--ok);font-weight:700}
-.done{text-align:center;padding:10px 0 0}.big-ok{width:64px;height:64px;margin:0 auto 12px;border-radius:50%;display:grid;place-items:center;background:var(--ok-soft);color:var(--ok);font-size:32px;font-weight:700;animation:pop .35s ease-out}@keyframes pop{from{transform:scale(.5);opacity:0}}
+.done{text-align:center;padding:10px 0 0}.big-btn{width:100%;height:44px;font-size:15px;margin-top:4px}
+.big-ok{width:64px;height:64px;margin:0 auto 12px;border-radius:50%;display:grid;place-items:center;background:var(--ok-soft);color:var(--ok);font-size:32px;font-weight:700;animation:pop .35s ease-out}@keyframes pop{from{transform:scale(.5);opacity:0}}
 @media (max-width:700px){.card{flex-basis:78%}.kinds{grid-template-columns:repeat(2,1fr)}}
 </style>
 </head>
@@ -233,7 +234,7 @@ function loginView(saved){
 /* ================= shell ================= */
 function shell(){
   $("#app").innerHTML=`<header><div class="bar"><div class="logo">Driveport</div>
-    <nav class="tabs" role="tablist"><button role="tab" data-tab="files">Files</button>${ME.device?"":`<button role="tab" data-tab="access">Users</button><button role="tab" data-tab="settings">Settings</button>`}</nav>
+    <nav class="tabs" role="tablist">${ME.device?`<button role="tab" data-tab="files">Files</button>`:`<button role="tab" data-tab="access">Users</button><button role="tab" data-tab="settings">Settings</button>`}</nav>
     <div class="user"><span class="who">${esc(ME.user)}</span><button id="logout" title="Sign out" aria-label="Sign out"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l5-5-5-5"/><path d="M15 12H4"/></svg><span class="lbl">Sign out</span></button></div></div></header>
     <div id="notice"></div><main id="main"></main>`;
   $$("[data-tab]").forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render()});
@@ -405,56 +406,61 @@ function accessView(){clearInterval(TST);return openUser?userPage():usersPage()}
 
 /* ---------- users: cards */
 async function usersPage(){
-  $("#main").innerHTML=`<section><div class="secthead"><div><h2>Users</h2><p>One login per person, used on all of their devices. Each user only sees their own folder.</p></div></div>
-    <div class="cards" id="cards"><div class="card skel"></div><div class="card skel"></div></div>
-    <p class="muted" style="margin-top:4px;font-size:13px">Address for every device: <span class="mono">${esc(davURL())}</span> <button class="btn small" id="copy">Copy</button></p></section>
-    <section><div class="secthead"><div><h2>Folder restrictions</h2><p>Limit a folder inside a user's folder (read only, or hidden). Applies to its subfolders.</p></div><button class="btn" id="addrule">Add restriction</button></div>
-    <table><thead><tr><th>Folder</th><th>User</th><th>Access</th><th style="width:44px"></th></tr></thead><tbody id="rules"></tbody></table></section>`;
-  $("#copy").onclick=()=>navigator.clipboard.writeText(davURL()).then(()=>toast("Address copied"));$("#addrule").onclick=addRule;
+  $("#main").innerHTML=`<div class="secthead"><div><h1>Users</h1></div></div><div class="cards" id="cards"><div class="card skel"></div><div class="card skel"></div></div>`;
   const draw=async()=>{const box=$("#cards");if(!box)return clearInterval(TST);try{await fetchDV()}catch(e){return}
     const sl=box.scrollLeft;
-    box.innerHTML=`<button class="card new" id="newu"><span class="plus">+</span><b>New user</b><span class="faint">Login, folder and access</span></button>`+DV.devices.map(d=>{const last=d.clients.length?Math.max(...d.clients.map(c=>c.last)):0;return `<button class="card" data-u="${d.id}">
+    box.innerHTML=`<button class="card new" id="newu"><span class="plus">+</span><b>New user</b></button>`+DV.devices.map(d=>{const last=d.clients.length?Math.max(...d.clients.map(c=>c.last)):0;return `<button class="card" data-u="${d.id}">
       <div class="crow"><div class="av">${esc((d.name.trim()[0]||"?").toUpperCase())}</div><span class="badge ${d.online?"on":""}"><span class="dot ${d.online?"ok":""}"></span>${d.online?"Online":"Offline"}</span></div>
-      <b class="nm">${esc(d.name)}</b><span class="faint mono">${esc(d.login)}</span>
-      <span class="faint">${esc(folderName(d.base))} · ${accName(d.access)}</span>
-      <span class="st">${d.online?`${d.online} device${d.online>1?"s":""} connected`:last?`Last seen ${ago(last).toLowerCase()}`:"No device yet"}</span></button>`}).join("");
+      <b class="nm">${esc(d.name)}</b>
+      <span class="st">${d.access==="blocked"?"Blocked":d.online?`${d.online} device${d.online>1?"s":""} connected`:last?`Seen ${ago(last).toLowerCase()}`:"No device yet"}</span></button>`}).join("");
     box.scrollLeft=sl;
-    $("#newu").onclick=()=>addUser();$$("[data-u]").forEach(b=>b.onclick=()=>{openUser=b.dataset.u;accessView()});
-    drawRules()};
+    $("#newu").onclick=()=>addUser();$$("[data-u]").forEach(b=>b.onclick=()=>{openUser=b.dataset.u;accessView()})};
   await draw();clearInterval(TST);TST=setInterval(draw,4000);
-}
-function drawRules(){
-  const t=$("#rules");if(!t)return;const dn=ids=>ids.includes("*")?"All users":ids.map(id=>DV.devices.find(d=>d.id===id)?.name||"?").join(", ");
-  t.innerHTML=DV.rules.length?DV.rules.map(r=>`<tr><td class="mono">${esc(r.path)}</td><td>${esc(dn(r.devices))}</td><td><span class="pill ${r.access==="hidden"?"warn":r.access==="rw"?"ok":""}">${RACC[r.access]}</span></td><td><button class="more" data-r="${r.id}" aria-label="Delete" title="Delete restriction">×</button></td></tr>`).join(""):`<tr><td colspan="4" class="empty">No restrictions.</td></tr>`;
-  $$("[data-r]").forEach(b=>b.onclick=async()=>{await api("rules/delete",{id:b.dataset.r});toast("Restriction deleted");fetchDV().then(drawRules)});
 }
 
 /* ---------- one user */
 async function userPage(){
   try{await fetchDV()}catch(e){return}
   let d=DV.devices.find(x=>x.id===openUser);if(!d){openUser=null;return usersPage()}
-  $("#main").innerHTML=`<div id="upage"><button class="btn small" id="back">← Users</button>
-    <div class="uhead"><div class="av big">${esc((d.name.trim()[0]||"?").toUpperCase())}</div><div style="min-width:0"><h1>${esc(d.name)}</h1><div class="muted"><span class="mono">${esc(d.login)}</span> · ${esc(folderName(d.base))} · ${accName(d.access)}</div></div><div class="spacer"></div><button class="more" id="umenu" aria-label="Actions">⋯</button></div>
-    <div class="box"><div class="srow"><div><div class="t">Devices</div><div class="d">Every device signed in with this login, live.</div></div><button class="btn primary" id="adddev">Add a device</button></div><div id="clist"></div></div>
-    <div class="box" style="margin-top:14px">
-      <div class="srow"><div><div class="t">Folder</div><div class="d mono">${esc(d.base==="/"?"Entire NAS":d.base)}</div></div><button class="btn" id="ufold">Change</button></div>
-      <div class="srow"><div><div class="t">Access</div><div class="d">Blocked: every device of this user is disconnected.</div></div><select id="uacc">${Object.entries(ACC).map(([k,t])=>`<option value="${k}" ${d.access===k?"selected":""}>${t}</option>`).join("")}</select></div>
-      <div class="srow"><div><div class="t">Connections</div><div class="d">${esc(protoText(d))}</div></div><button class="btn" id="uproto">Edit</button></div>
-      <div class="srow"><div><div class="t">Password</div><div class="d">The same on all of this user's devices.</div></div><button class="btn" id="upw">Change</button></div></div></div>`;
+  $("#main").innerHTML=`<div id="upage" class="settings"><button class="btn small" id="back">← Users</button>
+    <div class="uhead"><div class="av big">${esc((d.name.trim()[0]||"?").toUpperCase())}</div><div style="min-width:0"><h1>${esc(d.name)}</h1><div class="muted" id="ust"></div></div><div class="spacer"></div><button class="more" id="umenu" aria-label="Actions">⋯</button></div>
+    <button class="btn primary big-btn" id="adddev">+ Add a device</button>
+    <div class="box" style="margin-top:14px"><div id="clist"></div></div>
+    <div class="box" style="margin-top:14px"><div class="srow"><div><div class="t">Access</div><div class="d">${esc(folderName(d.base))} · ${accName(d.access)}</div></div><button class="btn" id="uman">Manage</button></div></div></div>`;
   $("#back").onclick=()=>{openUser=null;accessView()};
   $("#adddev").onclick=()=>wizard(d);
-  $("#ufold").onclick=async()=>{const p=await pickFolder(`Folder for "${d.name}"`,"Choose this folder",d.base||"/");if(p==null)return;try{await api("devices/update",{id:d.id,base:p});toast("Folder changed");userPage()}catch(e){toast(e.message)}};
-  $("#uacc").onchange=async e=>{try{await api("devices/update",{id:d.id,access:e.target.value});toast("Access updated");userPage()}catch(er){toast(er.message)}};
-  $("#uproto").onclick=()=>protoModal(d);
-  $("#upw").onclick=()=>pwModal(d);
+  $("#uman").onclick=()=>manageAccess(d);
   $("#umenu").onclick=e=>{e.stopPropagation();const r=e.currentTarget.getBoundingClientRect();menu(r.right-180,r.bottom+4,[
+    ["Change password",()=>pwModal(d)],
     ["Rename",()=>ask("Rename user","Name",d.name,"Rename",async v=>{await api("devices/update",{id:d.id,name:v});userPage()})],
     "-",["Remove user",()=>confirmBox(`Remove "${d.name}"?`,"Their login stops working on every device.","Remove",async()=>{await api("devices/delete",{id:d.id});openUser=null;accessView()}),true]])};
   const drawC=async()=>{if(!$("#clist"))return clearInterval(TST);try{await fetchDV()}catch(e){return}d=DV.devices.find(x=>x.id===openUser)||d;
-    $("#clist").innerHTML=d.clients.length?d.clients.slice().sort((a,b)=>b.last-a.last).map(c=>`<div class="srow"><div class="dev">${c.os==="iPhone"||c.os==="Android"||c.os==="iPad"?ICO.phone:ICO.laptop}</div><div><div class="t"><span class="dot ${c.online?"ok":""}"></span>${esc(c.os)} <span class="faint">· ${c.kind==="web"?"browser":"drive"}</span></div><div class="d">${c.online?"Connected now":`Last seen ${ago(c.last).toLowerCase()}`} · added ${fdate(c.first).toLowerCase()}</div></div><button class="btn small" data-fg="${c.id}">Forget</button></div>`).join(""):`<div class="empty" style="padding:22px 8px">No device yet. Click <b>Add a device</b>: the assistant shows what to type and tells you when it is connected.</div>`;
+    $("#ust").textContent=d.access==="blocked"?"Blocked":d.online?`${d.online} device${d.online>1?"s":""} connected`:"No device connected";
+    $("#clist").innerHTML=d.clients.length?d.clients.slice().sort((a,b)=>b.last-a.last).map(c=>`<div class="srow"><div class="dev">${c.os==="iPhone"||c.os==="Android"||c.os==="iPad"?ICO.phone:ICO.laptop}</div><div><div class="t"><span class="dot ${c.online?"ok":""}"></span>${esc(c.os)}</div><div class="d">${c.online?"Connected now":`Seen ${ago(c.last).toLowerCase()}`}</div></div><button class="more" data-fg="${c.id}" title="Forget this device" aria-label="Forget">×</button></div>`).join(""):`<div class="empty" style="padding:22px 8px">No device yet.</div>`;
     $$("[data-fg]").forEach(b=>b.onclick=async()=>{await api("devices/clients/forget",{id:d.id,client:b.dataset.fg});drawC()})};
   await drawC();clearInterval(TST);TST=setInterval(drawC,4000);
 }
+/* access: folder, rights, blocked folders, connections */
+async function manageAccess(d){
+  await fetchDV();d=DV.devices.find(x=>x.id===d.id)||d;
+  const blocked=DV.rules.filter(r=>r.access==="hidden"&&r.devices.length===1&&r.devices[0]===d.id);
+  modal(`<h3>Access for ${esc(d.name)}</h3><p>What this user can see and do.</p>
+    <div class="field"><span>Folder</span><div class="pickrow"><span class="mono">${esc(d.base==="/"?"Entire NAS":d.base)}</span><button class="btn small" id="mbase">Change</button></div></div>
+    <label class="field"><span>Rights</span><select id="macc">${Object.entries(ACC).map(([k,t])=>`<option value="${k}" ${d.access===k?"selected":""}>${t}</option>`).join("")}</select></label>
+    <div class="field"><span>Blocked folders</span>${blocked.map(r=>`<div class="pickrow"><span class="mono">${esc(r.path)}</span><button class="btn small" data-rdel="${r.id}">Remove</button></div>`).join("")}<button class="btn small" id="mblock">Block a folder</button><small>Hidden from this user, subfolders included.</small></div>
+    ${tsOn()?`<div class="field"><span>Connections</span><div class="pickrow"><span>${esc(protoText(d))}</span><button class="btn small" id="mproto">Edit</button></div></div>`:""}
+    <div class="err" id="merr"></div><div class="actions"><button class="btn primary" data-close>Done</button></div>`,m=>{
+    const err=e=>{m.querySelector("#merr").textContent=e.message};
+    m.querySelector("#mbase").onclick=async()=>{const p=await pickFolder(`Folder for "${d.name}"`,"Choose this folder",d.base||"/");if(p!=null){try{await api("devices/update",{id:d.id,base:p});toast("Folder changed")}catch(e){toast(e.message)}}manageAccess(d)};
+    m.querySelector("#macc").onchange=async e=>{try{await api("devices/update",{id:d.id,access:e.target.value});toast("Rights updated")}catch(er){err(er)}};
+    m.querySelector("#mblock").onclick=async()=>{const p=await pickFolder("Folder to block","Block this folder",d.base||"/");
+      if(p!=null){if(p===d.base||(d.base!=="/"&&!p.startsWith(d.base+"/")))toast("Choose a folder inside the user's folder.");else{try{await api("rules/save",{path:p,access:"hidden",devices:[d.id]});toast("Folder blocked")}catch(e){toast(e.message)}}}manageAccess(d)};
+    m.querySelectorAll("[data-rdel]").forEach(b=>b.onclick=async()=>{await api("rules/delete",{id:b.dataset.rdel});manageAccess(d)});
+    m.querySelector("#mproto")?.addEventListener("click",()=>protoModal(d));
+    m.querySelector("[data-close]").addEventListener("click",()=>{if(openUser)userPage()});
+  });
+}
+
 function pwModal(d,after){
   modal(`<h3>New password for ${esc(d.name)}</h3><p>The old one stops working on all of this user's devices.</p><label class="field"><span>Password</span><input type="text" id="np" placeholder="Leave empty to generate a strong one" maxlength="128" autocapitalize="off" autocomplete="off" spellcheck="false"><small>12 characters minimum.</small></label><div class="err" id="nperr"></div><div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">Change</button></div>`,m=>{
     m.querySelector("#ok").onclick=async()=>{try{const v=m.querySelector("#np").value;const r=await api("devices/reset",{id:d.id,password:v||undefined});closeModal();if(after)after(r.password);else{toast("Password changed");showPw(r.device,r.password)}}catch(e){m.querySelector("#nperr").textContent=e.message}}});
@@ -465,7 +471,7 @@ function showPw(d,pw){modal(`<h3>Password changed</h3><p>Write it down now: it w
 function addUser(st){
   st=st||{name:"",login:"",pass:"",access:"rw",base:"/",blocked:[]};
   const keep=m=>{st.name=m.querySelector("#dn").value;st.login=m.querySelector("#dl").value;st.pass=m.querySelector("#dp").value;st.access=m.querySelector("#da").value};
-  modal(`<h3>New user</h3><p>One login and password for all of their devices.</p>
+  modal(`<h3>New user</h3><p>One login for all of their devices.</p>
     <label class="field"><span>Name</span><input type="text" id="dn" placeholder="e.g. Me, Family, School" maxlength="40" value="${esc(st.name)}"></label>
     <label class="field"><span>Login</span><input type="text" id="dl" placeholder="Leave empty to use the name" maxlength="32" autocapitalize="off" autocomplete="off" spellcheck="false" value="${esc(st.login)}"></label>
     <label class="field"><span>Password</span><input type="text" id="dp" placeholder="Leave empty to generate a strong one" maxlength="128" autocapitalize="off" autocomplete="off" spellcheck="false" value="${esc(st.pass)}"><small>12 characters minimum.</small></label>
@@ -554,7 +560,6 @@ async function settingsView(){
   $("#main").innerHTML=`<div class="settings"><h1>Settings</h1>
     <h2 style="margin-top:24px">Updates</h2><div class="box" id="upd"><div class="srow"><div class="d">Loading…</div></div></div>
     <h2 style="margin-top:28px">Drive</h2><div class="box">
-      <div class="srow"><div><div class="t">Root folder</div><div class="d">The whole NAS. Each device has its own folder (Access tab).</div></div></div>
       <div class="srow"><div><div class="t">Drive name</div><div class="d">Shown in the address and in Finder or File Explorer.</div></div><input type="text" id="vol" value="${esc(ME.volume)}" maxlength="32" style="width:160px"></div></div>
     <h2 style="margin-top:28px">Connections</h2><div class="box">
       <div class="srow"><div><div class="t"><span class="dot ok"></span>WebDAV over HTTPS</div><div class="d">Always on, through your domain. Built into Mac, Windows and Linux; apps on iPhone and Android.</div></div></div>
