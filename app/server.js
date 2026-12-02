@@ -270,6 +270,10 @@ async function serveFile(req, res, abs, st, { inline = false, name, who, rel } =
 }
 
 // ================================================================ WEB API
+// a device's folder is its root: device paths <-> NAS paths
+const devBaseOf = dev => normRel((dev && dev.base) || '/');
+const devToNas = (dev, r) => { const b = devBaseOf(dev); r = normRel(r || '/'); return b === '/' ? r : (r === '/' ? b : b + r); };
+const nasToDev = (dev, r) => { const b = devBaseOf(dev); return b === '/' ? r : (r === b ? '/' : r.startsWith(b + '/') ? r.slice(b.length) : '/'); };
 // device web sessions: same folder and access as the device's drive login
 const DEV_API = new Set(['/logout', '/me', '/list', '/mkdir', '/rename', '/move', '/delete']);
 function sessDev(sess) {
@@ -375,10 +379,11 @@ async function api(req, res, url) {
   const who = dev ? dev.name : 'web';
   const need = (rel, lvl) => { if (!dev) return; const a = access(dev, rel); if (a < lvl) throw a === 0 ? E(404, 'not found') : E(403, 'this device has read-only access here'); };
   const b = req.method === 'POST' ? await readJSONBody(req) : null;
-  const q = k => url.searchParams.get(k);
+  const q = k => { const v = url.searchParams.get(k); return dev && k === 'path' && v != null ? devToNas(dev, v) : v; };
+  if (dev && b) { if (b.path != null) b.path = devToNas(dev, b.path); if (b.to != null) b.to = devToNas(dev, b.to); if (Array.isArray(b.items)) b.items = b.items.map(x => devToNas(dev, x)); }
   switch (p) {
     case '/logout': delete SESS[sess.key]; saveSess(); setCookie(req, res, '', 0); return send(res, 200, { ok: true });
-    case '/me': return send(res, 200, dev ? { user: dev.name, device: true, access: dev.access, base: normRel(dev.base || '/'), root: '/', rootName: S.volume, volume: S.volume, settings: { trash: S.settings.trash, trashDays: S.settings.trashDays }, version: VERSION } : meJSON(req, sess));
+    case '/me': return send(res, 200, dev ? { user: dev.name, device: true, access: dev.access, base: '/', root: '/', rootName: devBaseOf(dev) === '/' ? S.volume : path.basename(devBaseOf(dev)), volume: S.volume, settings: { trash: S.settings.trash, trashDays: S.settings.trashDays }, version: VERSION } : meJSON(req, sess));
     case '/stats': {
       return send(res, 200, { up: RATE.up, down: RATE.down, totals: RATE.totals, live: [...LIVE.values()], disk: await diskInfo() });
     }
@@ -404,7 +409,7 @@ async function api(req, res, url) {
         if (dev && access(dev, path.posix.join(rel, e.name)) === 0) return;
         try { const st = await fsp.stat(path.join(dir, e.name)); out.push({ name: e.name, dir: st.isDirectory(), size: st.isDirectory() ? 0 : st.size, mtime: st.mtimeMs }); } catch { }
       }));
-      return send(res, 200, { path: rel, items: out });
+      return send(res, 200, { path: dev ? nasToDev(dev, rel) : rel, items: out });
     }
     case '/mkdir': {
       const rel = normRel(b.path); const name = b.name;
@@ -613,7 +618,7 @@ async function upload(req, res, url) {
   if (u && u.dev !== (udev ? udev.id : null)) throw E(403, 'request refused');
   if (!u) {
     if (offset !== 0) throw E(409, 'unknown upload, start again');
-    const rel = normRel(q('path')); const name = q('name');
+    const rel = udev ? devToNas(udev, q('path')) : normRel(q('path')); const name = q('name');
     if (!validName(name)) throw E(400, 'invalid name');
     if (udev && access(udev, path.posix.join(rel, name)) < 2) throw E(403, 'this device has read-only access here');
     const dir = await absPath(rel); const st = await statOr(dir); if (!st || !st.isDirectory()) throw E(404, 'folder not found');
@@ -741,6 +746,8 @@ async function dav(req, res, url, rootMode) {
   let vol, rel;
   try { vol = rootMode ? S.volume : decodeURIComponent(parts[2] || ''); rel = normRel(parts.slice(3).map(decodeURIComponent).join('/')); } catch { return send(res, 400, 'invalid path'); }
   const who = dev.name;
+  const dbase = devBaseOf(dev), toDev = r => nasToDev(dev, r);
+  rel = devToNas(dev, rel);
   if (!vol) { // /dav: listing that contains the volume
     if (req.method !== 'PROPFIND') return send(res, 405, '');
     const st = await fsp.stat(rootDir());
@@ -761,17 +768,17 @@ async function dav(req, res, url, rootMode) {
       let want; try { want = parsePropfind(body); } catch { return send(res, 400, 'invalid XML'); }
       const st = await statOr(abs);
       if (!st) return send(res, 404, 'not found');
-      if (rel === '/') { const di = await diskInfo(); if (di) st.quota = { 'quota-available-bytes': di.free, 'quota-used-bytes': di.total - di.free }; }
-      const out = [propXML(hrefOf(prefix, rel, st.isDirectory()), rel === '/' ? S.volume : path.basename(rel), st, want)];
+      if (rel === dbase) { const di = await diskInfo(); if (di) st.quota = { 'quota-available-bytes': di.free, 'quota-used-bytes': di.total - di.free }; }
+      const out = [propXML(hrefOf(prefix, toDev(rel), st.isDirectory()), rel === dbase ? (dbase === '/' ? S.volume : path.basename(dbase)) : path.basename(rel), st, want)];
       if (st.isDirectory() && req.headers.depth !== '0') {
         const seen = new Set();
         if (!junk) for (const e of await fsp.readdir(abs)) {
           const child = path.posix.join(rel, e);
           if (e.startsWith(INTERNAL) || isJunk(child) || access(dev, child) === 0) continue;
           const cs = await statOr(path.join(abs, e)); if (!cs) continue;
-          seen.add(e); out.push(propXML(hrefOf(prefix, child, cs.isDirectory()), e, cs, want));
+          seen.add(e); out.push(propXML(hrefOf(prefix, toDev(child), cs.isDirectory()), e, cs, want));
         }
-        try { for (const e of await fsp.readdir(path.join(junkBase(dev), rel))) { const child = path.posix.join(rel, e); if (seen.has(e) || !isJunk(child)) continue; const cs = await statOr(path.join(junkBase(dev), child)); if (cs) out.push(propXML(hrefOf(prefix, child, cs.isDirectory()), e, cs, want)); } } catch { }
+        try { for (const e of await fsp.readdir(path.join(junkBase(dev), rel))) { const child = path.posix.join(rel, e); if (seen.has(e) || !isJunk(child)) continue; const cs = await statOr(path.join(junkBase(dev), child)); if (cs) out.push(propXML(hrefOf(prefix, toDev(child), cs.isDirectory()), e, cs, want)); } } catch { }
       }
       return multi(res, out);
     }
@@ -781,7 +788,7 @@ async function dav(req, res, url, rootMode) {
       return serveFile(req, res, abs, st, { who, rel: junk ? null : rel, name: path.basename(rel), inline: true });
     }
     case 'PUT': {
-      if (rel === '/') return send(res, 405, '');
+      if (rel === dbase) return send(res, 405, '');
       if (A < 2) return deny();
       const parent = path.dirname(abs);
       if (junk) await fsp.mkdir(parent, { recursive: true });
@@ -809,7 +816,7 @@ async function dav(req, res, url, rootMode) {
       res.writeHead(201, { 'Content-Length': 0 }); return res.end();
     }
     case 'DELETE': {
-      if (rel === '/') return send(res, 403, '');
+      if (rel === dbase) return send(res, 403, '');
       if (A < 2) return deny();
       const st = await statOr(abs); if (!st) return send(res, 404, 'not found');
       if (st.isDirectory() && subtreeRestricted(dev, rel)) return send(res, 403, 'this folder contains a protected area');
@@ -820,7 +827,8 @@ async function dav(req, res, url, rootMode) {
     case 'MOVE': case 'COPY': {
       let dst;
       try { const du = new URL(req.headers.destination || '', 'http://x'); const dp = du.pathname.split('/'); if (rootMode) { if (dp[1] === 'api') throw 0; dst = normRel(dp.slice(1).map(decodeURIComponent).join('/')); } else { if (dp[1] !== 'dav') throw 0; dst = normRel(dp.slice(3).map(decodeURIComponent).join('/')); } } catch { return send(res, 502, 'destination outside the drive'); }
-      if (rel === '/' || dst === '/' || dst === rel || within(dst, rel)) return send(res, 403, '');
+      dst = devToNas(dev, dst);
+      if (rel === dbase || dst === dbase || dst === rel || within(dst, rel)) return send(res, 403, '');
       if (req.method === 'MOVE' && A < 2) return deny();
       if (access(dev, dst) < 2) return deny();
       const src = await statOr(abs); if (!src) return send(res, 404, 'not found');
@@ -851,7 +859,7 @@ async function dav(req, res, url, rootMode) {
       const ifTok = /<(opaquelocktoken:[^>]+)>/.exec(req.headers.if || '');
       const tok = (!lb.trim() && ifTok) ? ifTok[1] : 'opaquelocktoken:' + crypto.randomUUID();
       const scope = /<([\w-]+:)?shared\s*\/?>/.test(lb) ? 'shared' : 'exclusive';
-      const b = `<?xml version="1.0" encoding="utf-8"?><D:prop xmlns:D="DAV:"><D:lockdiscovery><D:activelock><D:locktype><D:write/></D:locktype><D:lockscope><D:${scope}/></D:lockscope><D:depth>0</D:depth><D:owner>${xmlEsc(who)}</D:owner><D:timeout>Second-3600</D:timeout><D:locktoken><D:href>${tok}</D:href></D:locktoken><D:lockroot><D:href>${xmlEsc(hrefOf(prefix, rel, false))}</D:href></D:lockroot></D:activelock></D:lockdiscovery></D:prop>`;
+      const b = `<?xml version="1.0" encoding="utf-8"?><D:prop xmlns:D="DAV:"><D:lockdiscovery><D:activelock><D:locktype><D:write/></D:locktype><D:lockscope><D:${scope}/></D:lockscope><D:depth>0</D:depth><D:owner>${xmlEsc(who)}</D:owner><D:timeout>Second-3600</D:timeout><D:locktoken><D:href>${tok}</D:href></D:locktoken><D:lockroot><D:href>${xmlEsc(hrefOf(prefix, toDev(rel), false))}</D:href></D:lockroot></D:activelock></D:lockdiscovery></D:prop>`;
       res.writeHead(200, { 'Lock-Token': `<${tok}>`, 'Content-Type': 'application/xml; charset=utf-8', 'Content-Length': Buffer.byteLength(b) }); return res.end(b);
     }
     case 'UNLOCK': res.writeHead(204); return res.end();
@@ -859,7 +867,7 @@ async function dav(req, res, url, rootMode) {
       const body = (await readBody(req)).toString('utf8');
       const props = [...body.matchAll(/<(?:[\w-]+:)?prop>([\s\S]*?)<\/(?:[\w-]+:)?prop>/g)].flatMap(m => [...m[1].matchAll(/<([\w-]+:)?([\w.-]+)[\s>\/]/g)].map(x => x[2]));
       const st = await statOr(abs); if (!st) return send(res, 404, 'not found');
-      return multi(res, [`<D:response><D:href>${xmlEsc(hrefOf(prefix, rel, st.isDirectory()))}</D:href><D:propstat><D:prop>${[...new Set(props)].map(p => `<x:${p} xmlns:x="urn:x"/>`).join('')}</D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>`]);
+      return multi(res, [`<D:response><D:href>${xmlEsc(hrefOf(prefix, toDev(rel), st.isDirectory()))}</D:href><D:propstat><D:prop>${[...new Set(props)].map(p => `<x:${p} xmlns:x="urn:x"/>`).join('')}</D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>`]);
     }
   }
   return send(res, 405, '');
@@ -882,7 +890,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/dl') {
       const ds = session(req); if (!ds) throw E(401, 'not signed in');
       const ddev = sessDev(ds);
-      const rel = normRel(url.searchParams.get('path'));
+      const rel = ddev ? devToNas(ddev, url.searchParams.get('path')) : normRel(url.searchParams.get('path'));
       if (isInternal(rel)) throw E(404, 'not found');
       if (ddev && access(ddev, rel) < 1) throw E(404, 'not found');
       const abs = await absPath(rel); const st = await statOr(abs);
