@@ -138,7 +138,14 @@ function normRel(rel) {
 }
 // NAS system folders, never visible (docker holds container secrets, including Driveport's own)
 const SYSTEM_TOP = new Set(['docker', 'lost+found']);
-const isInternal = rel => { const p = String(rel).split('/'); return (!!p[1] && (SYSTEM_TOP.has(p[1].toLowerCase()) || /^[.@#$]/.test(p[1]))) || p.some(s => s.startsWith(INTERNAL)); };
+// hidden everywhere: NAS recycle bins and metadata (#recycle, @eaDir…), dot files and folders (.stfolder, .stignore…),
+// except the system junk files that Mac and Windows clients write while copying, handled separately (isJunk)
+const isInternal = rel => {
+  const p = String(rel).split('/');
+  if (p[1] && (SYSTEM_TOP.has(p[1].toLowerCase()) || /^[$]/.test(p[1]))) return true;
+  if (p.some(s => s.startsWith(INTERNAL) || /^[#@]/.test(s))) return true;
+  return p.some(s => s.startsWith('.') && s !== '.' && s !== '..') && !isJunk(rel);
+};
 async function absPath(rel, base = rootDir()) {
   if (!base) throw E(409, 'no root folder');
   rel = normRel(rel);
@@ -318,7 +325,7 @@ async function uniqueName(dir, name) {
   for (let i = 1; i < 1000; i++) { const n = `${base} (${i})${ext}`; if (!await statOr(path.join(dir, n))) return n; }
   throw E(409, 'too many duplicates');
 }
-const validName = n => typeof n === 'string' && n.length > 0 && n.length < 256 && !/[\/\\\0]/.test(n) && n !== '.' && n !== '..' && !n.startsWith(INTERNAL);
+const validName = n => typeof n === 'string' && n.length > 0 && n.length < 256 && !/[\/\\\0]/.test(n) && !/^[.#@]/.test(n);
 
 async function api(req, res, url) {
   const p = url.pathname.slice(4); // after /api
