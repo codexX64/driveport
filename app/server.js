@@ -312,11 +312,28 @@ function trackSmb(dev, ip, via) {
 setInterval(() => {
   try {
     for (const x of SMB.smbSessions(CONF)) { const d = S.devices.find(d => d.login === x.user); if (d) trackSmb(d, x.ip, x.via); }
+    importRelay();
     const f = SMB.smbWanFails(S, CONF);
     for (const ip of f.banned) act('smb', 'address banned', `${ip} (5 failed SMB sign-ins)`, 0);
     if (f.changed) save();
   } catch (e) { console.error('[driveport] smb watch:', e.message); }
 }, 5000).unref();
+// relay server for SMB from the Internet: set in Settings, or dropped by the admin as config/smb-relay.json
+// ({"endpoint":"203.0.113.7:51820","pub":"<relay WireGuard public key>"}), picked up and deleted within 5 s
+function setRelay(r) {
+  const w = S.settings.smbWan;
+  if (!r) { delete w.relay; return; }
+  if (!SMB.validEndpoint(r.endpoint)) throw E(400, 'relay address: IPv4:port, e.g. 203.0.113.7:51820');
+  if (!SMB.validWgKey(r.pub)) throw E(400, 'relay key: the WireGuard public key of the relay (44 characters)');
+  const keep = w.relay && w.relay.key ? { key: w.relay.key, pubSelf: w.relay.pubSelf } : SMB.wgKeys();
+  w.relay = Object.assign(keep, { endpoint: r.endpoint, pub: r.pub, addr: /^10\.\d+\.\d+\.\d+$/.test(r.addr || '') ? r.addr : '10.66.0.2' });
+}
+function importRelay() {
+  const f = path.join(CONF, 'smb-relay.json');
+  let r; try { r = JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return; }
+  try { fs.unlinkSync(f); } catch { }
+  try { setRelay(r); save(); act('admin', 'SMB relay set', r.endpoint, 0); } catch (e) { console.error('[driveport] smb-relay.json:', e.message); }
+}
 // SMB from the Internet needs the smb-wan container: when it is missing, Driveport adds it to its own compose file
 let COMPOSE_ST = null;
 function ensureSmbWanService() {
@@ -339,6 +356,8 @@ function publicIp() {
 }
 const smbAddr = () => {
   const w = S.settings.smbWan;
+  const rl = SMB.relayOf(S);
+  if (SMB.smbWan(S) && rl) return `smb://${w.host || rl.endpoint.replace(/:\d+$/, '')}`;
   if (SMB.smbWan(S)) { const h = w.host || PUB.ip || 'your-public-ip'; return `smb://${h.includes(':') ? '[' + h + ']' : h}${+w.port && +w.port !== 445 ? ':' + w.port : ''}`; }
   return SMB.smbTs(S) ? `smb://${S.settings.tailscale.host || 'driveport'}` : '';
 };
@@ -615,7 +634,8 @@ async function api(req, res, url) {
       let dns = null;
       if (w.host) { try { const ips = await require('dns').promises.resolve4(w.host); dns = { ips, ok: !!pub && ips.includes(pub) }; } catch { dns = { ips: [], ok: false }; } }
       const bans = Object.entries(S.smbBans || {}).map(([ip, until]) => ({ ip, until })).sort((a, b) => b.until - a.until);
-      return send(res, 200, Object.assign({ enabled: SMB.smbWan(S), host: w.host, port: +w.port || 445, publicIp: pub, dns, bans, addr: smbAddr(), compose: st.present ? null : COMPOSE_ST && { ok: COMPOSE_ST.ok, changed: !!COMPOSE_ST.file, why: COMPOSE_ST.why || '' } }, st));
+      const rl = SMB.relayOf(S);
+      return send(res, 200, Object.assign({ enabled: SMB.smbWan(S), host: w.host, port: +w.port || 445, relay: rl ? { endpoint: rl.endpoint, pub: rl.pub, self: rl.pubSelf, addr: rl.addr } : null, publicIp: pub, dns, bans, addr: smbAddr(), compose: st.present ? null : COMPOSE_ST && { ok: COMPOSE_ST.ok, changed: !!COMPOSE_ST.file, why: COMPOSE_ST.why || '' } }, st));
     }
     case '/smb/wan/unban': { if (S.smbBans) delete S.smbBans[String(b.ip || '')]; save(); act(who, 'address unbanned', String(b.ip || '').slice(0, 45)); return send(res, 200, { ok: true }); }
     case '/tailscale/unlink': S.settings.tailscale = Object.assign({}, S.settings.tailscale, { enabled: false, logout: Date.now() }); save(); act(who, 'Tailscale unlinked', '-'); return send(res, 200, meJSON(req, sess));
@@ -660,6 +680,7 @@ async function api(req, res, url) {
         const w = Object.assign({}, S.settings.smbWan);
         if (typeof b.smbWan.enabled === 'boolean') { w.enabled = b.smbWan.enabled; act(who, 'SMB from the Internet', w.enabled ? 'on' : 'off'); if (w.enabled) setTimeout(ensureSmbWanService, 10); }
         if (b.smbWan.host !== undefined) { const h = String(b.smbWan.host).trim().toLowerCase().replace(/\.$/, ''); if (h && !/^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(h)) throw E(400, 'address: a domain name like smb.example.com, or leave empty'); w.host = h; }
+        if (b.smbWan.relay !== undefined) { S.settings.smbWan = w; setRelay(b.smbWan.relay && b.smbWan.relay.endpoint ? b.smbWan.relay : null); act(who, 'SMB relay', w.relay ? w.relay.endpoint : 'off'); }
         if (b.smbWan.port !== undefined) { const n = +b.smbWan.port; if (!Number.isInteger(n) || n < 1 || n > 65535) throw E(400, 'port: 1 to 65535'); w.port = n; }
         S.settings.smbWan = w;
       }
@@ -717,11 +738,16 @@ async function api(req, res, url) {
 async function diskInfo() {
   try { const s = await fsp.statfs(rootDir() || NAS); return { total: s.blocks * s.bsize, free: s.bavail * s.bsize }; } catch { return null; }
 }
+// settings as shown to the admin interface: never the WireGuard private key
+function pubSettings() {
+  const w = S.settings.smbWan || {}, r = w.relay;
+  return Object.assign({}, S.settings, { smbWan: Object.assign({}, w, { relay: r ? { endpoint: r.endpoint, pub: r.pub, addr: r.addr, self: r.pubSelf } : null }) });
+}
 function meJSON(req, sess) {
   return {
     user: S.owner.user, totp: !!S.owner.totp, root: S.root, rootName: S.volume, volume: S.volume,
     passkeys: (S.owner.passkeys || []).map(k => ({ id: k.id, name: k.name, created: k.created, used: k.used || 0 })),
-    settings: S.settings, version: VERSION, devices: S.devices.length, pending: 0, smbAddr: smbAddr(), smbOn: SMB.smbOn(S), smbWan: SMB.smbWan(S),
+    settings: pubSettings(), version: VERSION, devices: S.devices.length, pending: 0, smbAddr: smbAddr(), smbOn: SMB.smbOn(S), smbWan: SMB.smbWan(S),
   };
 }
 

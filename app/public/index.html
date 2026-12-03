@@ -600,17 +600,29 @@ async function settingsView(){
     const dot=c=>`<span class="dot ${c}"></span>`;let c="",d="";
     if(!w.present){c=w.enabled?"warn":"";d=w.enabled&&w.compose&&w.compose.ok?`<b>One last step:</b> in your NAS Docker app, open the <b>driveport</b> project and <b>redeploy</b> it (Driveport already added the SMB service to its compose file). After that, this switch is all you need.`:w.enabled&&w.compose&&!w.compose.ok?`${esc(w.compose.why)}. Add the <span class="mono">smb-wan</span> service from the latest <span class="mono">compose.yaml</span> to your Driveport project and redeploy once.`:w.enabled?"Preparing…":"Off. The Files app on iPhone and iPad from anywhere, with nothing to install. Turning it on adds a small SMB service to your Driveport project (one redeploy)."}
     else if(!w.enabled)d="Off. The Files app on iPhone and iPad from anywhere, with nothing to install. Needs one port forwarded on your router.";
-    else if(w.running){c="ok";d=`Running on port ${w.localPort} of the NAS. SMB3, encryption required, 5 wrong passwords = address banned for 24 h.`}
+    else if(w.tunnel==="unavailable"){c="warn";d="WireGuard is not available on this NAS, so the relay cannot be used."}
+    else if(w.running){c="ok";d=w.relay?`Running through the relay <span class="mono">${esc(w.relay.endpoint)}</span>${w.tunnel&&+w.tunnel>0?` (tunnel up)`:` (waiting for the tunnel)`}. SMB3, encryption required, 5 wrong passwords = address banned for 24 h.`:`Running on port ${w.localPort} of the NAS. SMB3, encryption required, 5 wrong passwords = address banned for 24 h.`}
     else{c="warn";d="Starting…"}
     $("#wnt").innerHTML=dot(c)+"SMB from the Internet";$("#wnd").innerHTML=d;
-    if(!$("#wns"))return;
+    if(!$("#wns")||$("#wns").contains(document.activeElement))return;
+    const wasOpen=!!$("#wns details")?.open;
     const ok=x=>x?'<span class="dot ok"></span>':'<span class="dot warn"></span>',lan=w.lan||"the NAS IP";
     const dns=w.host?(w.dns&&w.dns.ok?`${ok(1)}<span class="mono">${esc(w.host)}</span> points to <span class="mono">${esc(w.publicIp)}</span>.`:`${ok(0)}In your DNS (Cloudflare: grey cloud, DNS only), add an <b>A</b> record <span class="mono">${esc(w.host)}</span> → <span class="mono">${esc(w.publicIp||"your public IP")}</span>${w.dns&&w.dns.ips.length?` (it points to ${esc(w.dns.ips.join(", "))} now)`:""}.`):`${ok(1)}No domain: the address uses your public IP <span class="mono">${esc(w.publicIp||"?")}</span>.`;
-    $("#wns").innerHTML=`<ol class="steps" style="margin:0">
+    const relayBox=`<details class="note" style="margin-top:10px" ${w.relay||wasOpen?"open":""}><summary>Relay server (no port opened at home)</summary>
+      <div class="d" style="margin:6px 0">A small server with a public address (a VPS) receives SMB on its port 445 and sends it to the NAS through a WireGuard tunnel opened by the NAS. Set it up with the relay script in the README.</div>
+      <div class="pickrow"><input type="text" id="rlep" placeholder="203.0.113.7:51820" value="${esc(w.relay?w.relay.endpoint:"")}" style="flex:1"><input type="text" id="rlpk" placeholder="Relay public key" value="${esc(w.relay?w.relay.pub:"")}" style="flex:2"><button class="btn small" id="rlsave">${w.relay?"Update":"Use"}</button>${w.relay?`<button class="btn small" id="rloff">Remove</button>`:""}</div>
+      ${w.relay?`<div class="d" style="margin-top:6px">This NAS: key <span class="mono">${esc(w.relay.self)}</span>, address <span class="mono">${esc(w.relay.addr)}</span></div>`:""}</details>`;
+    if(w.relay){$("#wns").innerHTML=`<ol class="steps" style="margin:0">
+      <li>${ok(w.tunnel&&+w.tunnel>0)}Tunnel to <span class="mono">${esc(w.relay.endpoint)}</span>: ${w.tunnel&&+w.tunnel>0?"connected":"waiting"}. Nothing to open on your router.</li>
+      <li>On the iPhone: Files → ⋯ → <b>Connect to Server</b> → <span class="mono">${esc(w.addr)}</span>, with the user's login and password. Turn SMB on for that user in Users → Access → Connections.</li></ol>
+      ${w.bans.length?`<div style="margin-top:10px"><b>Banned addresses</b>${w.bans.map(b=>`<div class="pkrow"><span class="mono">${esc(b.ip)}</span> <span class="faint">· until ${esc(fdate(b.until).toLowerCase())}</span> <button class="btn small" data-unban="${esc(b.ip)}">Unban</button></div>`).join("")}</div>`:""}${relayBox}`}
+    else $("#wns").innerHTML=`<ol class="steps" style="margin:0">
       <li>On your router, forward <b>TCP port ${w.port}</b> to <span class="mono">${esc(lan)}</span> port <span class="mono">${w.localPort||4445}</span>. On a Freebox: Freebox OS → Settings → Port forwarding.</li>
       <li>${dns}</li>
       <li>On the iPhone: Files → ⋯ → <b>Connect to Server</b> → <span class="mono">${esc(w.addr)}</span>, with the user's login and password. Turn SMB on for that user in Users → Access → Connections.</li></ol>
-      ${w.bans.length?`<div style="margin-top:10px"><b>Banned addresses</b>${w.bans.map(b=>`<div class="pkrow"><span class="mono">${esc(b.ip)}</span> <span class="faint">· until ${esc(fdate(b.until).toLowerCase())}</span> <button class="btn small" data-unban="${esc(b.ip)}">Unban</button></div>`).join("")}</div>`:""}`;
+      ${w.bans.length?`<div style="margin-top:10px"><b>Banned addresses</b>${w.bans.map(b=>`<div class="pkrow"><span class="mono">${esc(b.ip)}</span> <span class="faint">· until ${esc(fdate(b.until).toLowerCase())}</span> <button class="btn small" data-unban="${esc(b.ip)}">Unban</button></div>`).join("")}</div>`:""}${relayBox}`;
+    $("#rlsave")?.addEventListener("click",async()=>{await saveSet({smbWan:{relay:{endpoint:$("#rlep").value.trim(),pub:$("#rlpk").value.trim()}}});wnDraw()});
+    $("#rloff")?.addEventListener("click",async()=>{await saveSet({smbWan:{relay:null}});wnDraw()});
     $$("[data-unban]").forEach(b=>b.onclick=async()=>{await api("smb/wan/unban",{ip:b.dataset.unban});wnDraw()})};
   const both=()=>{if(!$("#wnt"))return clearInterval(TST);tsDraw();wnDraw()};
   both();clearInterval(TST);TST=setInterval(both,4000);

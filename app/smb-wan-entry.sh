@@ -1,13 +1,31 @@
 #!/bin/sh
 # Driveport SMB from the Internet. Driveport copies this script to config/smb-wan/entry.sh and the "smb-wan"
-# container runs it: Samba on its own port (SMB_PORT, 4445 by default), encryption required, only while the
-# switch is on in Settings > Connections. Failed sign-ins are reported to Driveport, which bans the address.
-# The container restarts by itself when a Driveport update ships a new version of this script.
+# container runs it, only while the switch is on in Settings > Connections. Encryption required; failed sign-ins
+# are reported to Driveport, which bans the address.
+#  - relay mode (config/smb-wan/wg.conf present): a WireGuard tunnel to a relay server with a public address,
+#    which forwards its port 445 here. Samba answers only on the tunnel; nothing is opened on the home router.
+#  - direct mode: Samba on port 4445 of the container, published by Docker, for a router port forward.
+# The container restarts by itself when this script or the relay settings change.
 set -u
-PORT="${SMB_PORT:-4445}"
-case "$PORT" in ''|*[!0-9]*) PORT=4445;; esac
+PORT=4445
 SELF=$(md5sum /smb/entry.sh | cut -c1-32)
+WG=$(md5sum /smb/wg.conf 2>/dev/null | cut -c1-32)
 command -v smbd >/dev/null || apk add --no-cache samba-server samba-common-tools >/dev/null || { sleep 30; exit 1; }
+if [ -s /smb/wg.conf ]; then
+  command -v wg >/dev/null && [ -x /sbin/ip ] && /sbin/ip -V 2>&1 | grep -q iproute2 || apk add --no-cache wireguard-tools-wg iproute2 >/dev/null || { sleep 30; exit 1; }
+  ADDR=; EP=; read -r ADDR EP < /smb/relay || true
+  case "$ADDR" in 10.*) ;; *) ADDR=10.66.0.2;; esac
+  ip link del wg0 2>/dev/null
+  GW=$(ip route show default | awk '{print $3; exit}')
+  # kernel WireGuard (the kernel loads its module on demand); the container only has NET_ADMIN in its own network
+  ip link add wg0 type wireguard || { echo "[smb-wan] WireGuard is not available in this NAS kernel" >&2; printf '{"smbd":false,"wg":"unavailable","t":%s}\n' "$(date +%s)" > /status/status.json; sleep 60; exit 1; }
+  wg setconf wg0 /smb/wg.conf
+  ip addr add "$ADDR/32" dev wg0
+  ip link set wg0 mtu 1420 up
+  [ -n "$GW" ] && [ -n "$EP" ] && ip route replace "$EP/32" via "$GW" dev eth0
+  # replies to SMB clients go back through the relay (two halves, so the container's own default route stays)
+  ip route replace 0.0.0.0/1 dev wg0; ip route replace 128.0.0.0/1 dev wg0
+fi
 mkdir -p /var/lib/samba/private /var/log/samba /run/samba /var/cache/samba /status
 until [ -f /smb/owner ] && [ -f /smb/smb.conf ]; do sleep 3; done
 read -r OUID OGID < /smb/owner
@@ -32,7 +50,8 @@ running() { pgrep -x smbd >/dev/null 2>&1; }
 status() {
   up=false; running && up=true
   ips=$(ip -4 addr show 2>/dev/null | awk '/inet /{split($2,a,"/"); printf "%s ", a[1]}')
-  printf '{"smbd":%s,"port":%s,"ips":"%s","t":%s}\n' "$up" "$PORT" "$ips" "$(date +%s)" > /status/.s && chmod 644 /status/.s && mv /status/.s /status/status.json
+  hs=""; [ -n "$WG" ] && hs=$(wg show wg0 latest-handshakes 2>/dev/null | awk '{print $2; exit}')
+  printf '{"smbd":%s,"port":%s,"ips":"%s","wg":"%s","t":%s}\n' "$up" "$PORT" "$ips" "${hs:-}" "$(date +%s)" > /status/.s && chmod 644 /status/.s && mv /status/.s /status/status.json
   if $up && smbstatus -b --json --configfile=/run/samba/smb.conf > /status/.j 2>/dev/null; then chmod 644 /status/.j; mv /status/.j /status/sessions.json; else echo '{}' > /status/sessions.json; fi
 }
 # reads Samba's log: each failed sign-in becomes "<time> <address>" in /status/fails
@@ -56,6 +75,7 @@ stop() { pkill -x smbd 2>/dev/null; for i in 1 2 3 4 5; do running || break; sle
 last=$(cat /smb/stamp 2>/dev/null || echo 0); bans=$(md5sum /smb/bans 2>/dev/null | cut -c1-32)
 while :; do
   [ "$(md5sum /smb/entry.sh 2>/dev/null | cut -c1-32)" = "$SELF" ] || { stop; exit 0; }
+  [ "$(md5sum /smb/wg.conf 2>/dev/null | cut -c1-32)" = "$WG" ] || { stop; exit 0; }
   on=$(cat /smb/enabled 2>/dev/null || echo 0)
   if [ "$on" = 1 ]; then
     cur=$(cat /smb/stamp 2>/dev/null || echo 0); b=$(md5sum /smb/bans 2>/dev/null | cut -c1-32)

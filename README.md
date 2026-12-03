@@ -51,12 +51,14 @@ SMB is never exposed on your local network or the Internet: a Tailscale helper c
 3. On the phone, install Tailscale, then connect the Files app to `smb://driveport` (or the machine name you chose).
 
 ### SMB from the Internet (optional)
-For the Files app on iPhone and iPad with nothing to install. A Samba container on the NAS network answers on its own port (`SMB_PORT`, 4445 by default) only while the switch is on: SMB3 with encryption required, one login per user, and any address that gets the password wrong 5 times in 15 minutes is banned for 24 hours (the list is in Settings, with an Unban button). Exposing SMB to the Internet is a real risk: use long passwords and keep it off if you don't need it.
+For the Files app on iPhone and iPad from anywhere, with nothing to install on the phone. A Samba container answers only while the switch is on: SMB3 with encryption required, one login per user, and any address that gets the password wrong 5 times in 15 minutes is banned for 24 hours (the list is in Settings, with an Unban button). Use long passwords and keep it off if you don't need it.
 
-1. Add the `smb-wan` service from `compose.yaml` to your project and redeploy once.
-2. In **Settings > Connections**, turn on **SMB from the Internet**. Optionally enter a domain name (an `A` record to your home IP, DNS only: the Cloudflare proxy does not carry SMB).
-3. On your router, forward TCP port 445 to the NAS on port 4445 (Settings shows the exact addresses). Some providers share one IPv4 address between customers and don't give you port 445: ask for a full IPv4 address, or pick another port (the iPhone may not accept it).
-4. Turn SMB on for the user (**Users > Access > Connections**), then on the iPhone: Files → ⋯ → **Connect to Server** → `smb://your-domain`.
+When you turn it on, Driveport adds the `smb-wan` service to its own compose file (the original is kept as `.before-smb`): redeploy the project once from your Docker app. Then pick one of two ways in:
+
+- **Through a relay server, nothing opened at home** (recommended): a small server with a public IPv4 address (any cheap VPS) receives SMB on its port 445 and sends it to the NAS through a WireGuard tunnel that the NAS opens itself. On the server, run `sudo sh relay.sh`, enter the address and key it prints in **Settings > Connections > Relay server**, then run `sudo sh relay.sh <key of the NAS>` with the key Driveport shows. The iPhone connects to `smb://<server address>` (or a domain name pointing to it). The client address reaches the NAS unchanged, so bans keep working; the relay also limits new connections to 20 per minute per address.
+- **Port forward**: forward TCP port 445 of your router to port 4445 of the NAS (Settings shows the exact addresses). Some providers share one IPv4 address between customers and don't give you port 445.
+
+Then turn SMB on for the user (**Users > Access > Connections**), and on the iPhone: Files → ⋯ → **Connect to Server**.
 
 SMB is offered only to devices limited to a specific folder with no blocked subfolders or restrictions inside it, since Samba cannot enforce Driveport's per-folder rules. Deletions over SMB are permanent (they skip the Driveport trash).
 
@@ -92,7 +94,7 @@ The script creates a dedicated signing key on first use (`~/.ssh/driveport_relea
 - `app/updater.js`: signed updates from GitHub releases.
 - `app/release-key.pub`: public key that signs the releases.
 - `compose.yaml`, `.env.example`, `smb-entry.sh`, `tailscale-entry.sh`: container setup (Driveport, optional Cloudflare Tunnel, Tailscale and SMB helpers).
-- `app/smb-wan-entry.sh`: script of the SMB-from-the-Internet container (kept up to date by Driveport).
+- `app/smb-wan-entry.sh`, `app/compose.js`, `relay.sh`: SMB from the Internet (container script kept up to date by Driveport, compose update, relay server setup).
 - `app/smb.js`: Samba configuration written for the optional SMB container.
 - `app/passkey.js`: passkey (WebAuthn) registration and sign-in.
 - `release.sh`, `bundle.sh`: publish a release, build a NAS upload bundle.
