@@ -19,6 +19,7 @@ status() {
   ip=$(ip -4 -o addr show "$IFACE" 2>/dev/null | awk '{print $4}' | cut -d/ -f1 | head -1)
   up=false; pgrep -x smbd >/dev/null 2>&1 && up=true
   printf '{"smbd":%s,"ip":"%s","t":%s}\n' "$up" "${ip:-}" "$(date +%s)" > /status/.s && chmod 644 /status/.s && mv /status/.s /status/status.json
+  if $up && smbstatus -b --json --configfile=/run/samba/smb.conf > /status/.j 2>/dev/null; then chmod 644 /status/.j; mv /status/.j /status/sessions.json; fi
 }
 users() {
   [ -f /smb/users ] || return 0

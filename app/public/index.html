@@ -392,9 +392,10 @@ const ACC={rw:"Read and write",ro:"Read only",blocked:"Blocked"};
 const RACC={ro:"Read only",hidden:"No access",rw:"Read and write"};
 const davURL=()=>location.origin;
 const OSN={ios:"iPhone / iPad",android:"Android",mac:"Mac",windows:"Windows",linux:"Linux",autre:"Other"};
-const tsOn=()=>!!(ME.settings.tailscale&&ME.settings.tailscale.enabled),smbOn=()=>tsOn()&&ME.settings.smb!==false,tsHost=()=>(ME.settings.tailscale&&ME.settings.tailscale.host)||"driveport";
-const protoText=d=>[d.proto.webdav&&"WebDAV",d.proto.smb&&"SMB (Tailscale)"].filter(Boolean).join(" + ");
-const plan=(os,base)=>os==="ios"?(smbOn()?(base==="/"?"WebDAV with an app. SMB in the Files app needs a specific folder, not the whole NAS.":"SMB over Tailscale, in the Files app."):"WebDAV with an app. Turn on Tailscale in Settings to use the Files app (SMB)."):os==="android"?"WebDAV with a file manager app.":"WebDAV over HTTPS, built into the system.";
+const tsOn=()=>!!(ME.settings.tailscale&&ME.settings.tailscale.enabled),tsSmb=()=>tsOn()&&ME.settings.smb!==false,wanOn=()=>!!(ME.settings.smbWan&&ME.settings.smbWan.enabled),smbOn=()=>tsSmb()||wanOn(),tsHost=()=>(ME.settings.tailscale&&ME.settings.tailscale.host)||"driveport",smbAddr=()=>ME.smbAddr||"smb://"+tsHost();
+const protoText=d=>[d.proto.webdav&&"WebDAV",d.proto.smb&&"SMB"].filter(Boolean).join(" + ");
+const plan=(os,base)=>os==="ios"?(smbOn()?(base==="/"?"Browser. SMB in the Files app needs a specific folder, not the whole NAS.":wanOn()?"Files app (SMB), from anywhere.":"Files app (SMB) over Tailscale."):"Browser. Turn on SMB in Settings to use the Files app."):os==="android"?"WebDAV with a file manager app.":"WebDAV over HTTPS, built into the system.";
+const kindTxt=k=>k==="web"?"browser":k==="smb"?"Files app":"drive";
 let DV={devices:[],rules:[]},openUser=null;
 const drawAccess=()=>accessView();
 const fetchDV=async()=>(DV=await api("devices"));
@@ -436,7 +437,7 @@ async function userPage(){
     "-",["Remove user",()=>confirmBox(`Remove "${d.name}"?`,"Their login stops working on every device.","Remove",async()=>{await api("devices/delete",{id:d.id});openUser=null;accessView()}),true]])};
   const drawC=async()=>{if(!$("#clist"))return clearInterval(TST);try{await fetchDV()}catch(e){return}d=DV.devices.find(x=>x.id===openUser)||d;
     $("#ust").textContent=d.access==="blocked"?"Blocked":d.online?`${d.online} device${d.online>1?"s":""} connected`:"No device connected";
-    $("#clist").innerHTML=d.clients.length?d.clients.slice().sort((a,b)=>b.last-a.last).map(c=>`<div class="srow"><div class="dev">${c.os==="iPhone"||c.os==="Android"||c.os==="iPad"?ICO.phone:ICO.laptop}</div><div><div class="t"><span class="dot ${c.online?"ok":""}"></span>${esc(c.os)}</div><div class="d">${c.online?"Connected now":`Seen ${ago(c.last).toLowerCase()}`}</div></div><button class="more" data-fg="${c.id}" title="Forget this device" aria-label="Forget">×</button></div>`).join(""):`<div class="empty" style="padding:22px 8px">No device yet.</div>`;
+    $("#clist").innerHTML=d.clients.length?d.clients.slice().sort((a,b)=>b.last-a.last).map(c=>`<div class="srow"><div class="dev">${c.os==="iPhone"||c.os==="Android"||c.os==="iPad"||c.kind==="smb"?ICO.phone:ICO.laptop}</div><div><div class="t"><span class="dot ${c.online?"ok":""}"></span>${esc(c.os)}</div><div class="d">${c.online?"Connected now":`Seen ${ago(c.last).toLowerCase()}`}</div></div><button class="more" data-fg="${c.id}" title="Forget this device" aria-label="Forget">×</button></div>`).join(""):`<div class="empty" style="padding:22px 8px">No device yet.</div>`;
     $$("[data-fg]").forEach(b=>b.onclick=async()=>{await api("devices/clients/forget",{id:d.id,client:b.dataset.fg});drawC()})};
   await drawC();clearInterval(TST);TST=setInterval(drawC,4000);
 }
@@ -448,7 +449,7 @@ async function manageAccess(d){
     <div class="field"><span>Folder</span><div class="pickrow"><span class="mono">${esc(d.base==="/"?"Entire NAS":d.base)}</span><button class="btn small" id="mbase">Change</button></div></div>
     <label class="field"><span>Rights</span><select id="macc">${Object.entries(ACC).map(([k,t])=>`<option value="${k}" ${d.access===k?"selected":""}>${t}</option>`).join("")}</select></label>
     <div class="field"><span>Blocked folders</span>${blocked.map(r=>`<div class="pickrow"><span class="mono">${esc(r.path)}</span><button class="btn small" data-rdel="${r.id}">Remove</button></div>`).join("")}<button class="btn small" id="mblock">Block a folder</button><small>Hidden from this user, subfolders included.</small></div>
-    ${tsOn()?`<div class="field"><span>Connections</span><div class="pickrow"><span>${esc(protoText(d))}</span><button class="btn small" id="mproto">Edit</button></div></div>`:""}
+    <div class="field"><span>Connections</span><div class="pickrow"><span>${esc(protoText(d))}</span><button class="btn small" id="mproto">Edit</button></div></div>
     <div class="err" id="merr"></div><div class="actions"><button class="btn primary" data-close>Done</button></div>`,m=>{
     const err=e=>{m.querySelector("#merr").textContent=e.message};
     m.querySelector("#mbase").onclick=async()=>{const p=await pickFolder(`Folder for "${d.name}"`,"Choose this folder",d.base||"/");if(p!=null){try{await api("devices/update",{id:d.id,base:p});toast("Folder changed")}catch(e){toast(e.message)}}manageAccess(d)};
@@ -498,7 +499,7 @@ function stepsFor(k,d){
   const host=location.host,u=davURL(),li=`<b class="mono">${esc(d.login)}</b>`;
   const smb=d.proto.smb&&smbOn();
   const S={
-    ios:smb?[`Turn on the <b>Tailscale</b> app.`,`Files → ⋯ → <b>Connect to Server</b>: <span class="mono">smb://${esc(tsHost())}</span>`,`<b>Registered User</b>, login ${li} and the password.`]
+    ios:smb?[...(wanOn()?[]:[`Turn on the <b>Tailscale</b> app.`]),`Open <b>Files</b> → <b>⋯</b> (top right) → <b>Connect to Server</b>`,`Type <span class="mono">${esc(smbAddr())}</span> → Connect`,`<b>Registered User</b>, login ${li} and the password → Next. It stays in Files, under <b>Shared</b>.`]
       :[`Open <b>Safari</b> and go to <span class="mono">${esc(host)}</span>`,`Sign in with ${li} and the password.`,`Share → <b>Add to Home Screen</b>: it opens like an app.`],
     mac:[`Finder → Go → <b>Connect to Server</b> (⌘K)`,`Type <span class="mono">${esc(u)}</span> → Connect`,`Login ${li} and the password → Connect.`],
     windows:[`File Explorer → This PC → ⋯ → <b>Map network drive</b>`,`Folder: <span class="mono">${esc(u)}</span>, tick <b>Connect using different credentials</b>`,`Finish, then login ${li} and the password.`],
@@ -511,7 +512,7 @@ function wizardStep(d,k,pw){
   const name=KINDS.find(x=>x[0]===k)[1],multi=k==="multi";
   const before=new Map(d.clients.map(c=>[c.id,c.online]));const seen=new Set();
   modal(`<h3>${multi?"Connect your devices":`Connect a ${esc(name)}`}</h3>
-    <div class="cred"><small>Address</small><span class="mono">${esc(k==="ios"&&d.proto.smb&&smbOn()?"smb://"+tsHost():davURL())}</span></div>
+    <div class="cred"><small>Address</small><span class="mono">${esc(k==="ios"&&d.proto.smb&&smbOn()?smbAddr():davURL())}</span></div>
     <div class="cred"><small>Login</small><span class="mono">${esc(d.login)}</span></div>
     <div class="cred"><small>Password</small>${pw?`<span class="mono">${esc(pw)}</span><button class="btn small" id="cp">Copy</button>`:`<span class="muted">The one set for this user.</span><button class="btn small" id="npw">New one</button>`}</div>
     <ol class="steps">${stepsFor(k,d).map(s=>`<li>${s}</li>`).join("")}</ol>
@@ -528,21 +529,23 @@ function wizardStep(d,k,pw){
     const fresh=u.clients.filter(c=>c.online&&!seen.has(c.id)&&(!before.has(c.id)||before.get(c.id)===false));
     for(const c of fresh){seen.add(c.id);
       if(!multi){clearInterval(W);closeModal();connected(u,c);return}
-      $("#got").insertAdjacentHTML("beforeend",`<div class="gotone"><span class="ok-ic">✓</span><b>${esc(c.os)}</b> connected <span class="faint">· ${c.kind==="web"?"browser":"drive"}</span></div>`)}
+      $("#got").insertAdjacentHTML("beforeend",`<div class="gotone"><span class="ok-ic">✓</span><b>${esc(c.os)}</b> connected <span class="faint">· ${kindTxt(c.kind)}</span></div>`)}
   },2000);
 }
 function connected(u,c){
-  modal(`<div class="done"><div class="big-ok">✓</div><h3>Connected!</h3><p><b>${esc(c.os)}</b> is now connected to ${esc(u.name)}${c.kind==="web"?" in the browser":" as a drive"}.</p></div><div class="actions" style="justify-content:center"><button class="btn primary" data-close>Great</button></div>`);
+  modal(`<div class="done"><div class="big-ok">✓</div><h3>Connected!</h3><p><b>${esc(c.os)}</b> is now connected to ${esc(u.name)}${c.kind==="web"?" in the browser":c.kind==="smb"?" in the Files app":" as a drive"}.</p></div><div class="actions" style="justify-content:center"><button class="btn primary" data-close>Great</button></div>`);
   if(openUser)userPage();
 }
 
 function protoModal(d){
-  const smbAvail=smbOn()&&d.smbOk,why=!tsOn()?"Turn on Tailscale in Settings first.":ME.settings.smb===false?"Turn on SMB in Settings first.":d.smbOk?"":d.smbWhy;
+  const smbAvail=smbOn()&&d.smbOk,why=!smbOn()?"Turn on SMB in Settings > Connections first.":d.smbOk?"":d.smbWhy;
   modal(`<h3>Connections for ${esc(d.name)}</h3><p>Turn on only what this user needs.</p>
-    <label class="srow" style="cursor:pointer"><div><div class="t">WebDAV over HTTPS</div><div class="d">Through your domain. Built into Mac, Windows and Linux; apps on iPhone and Android.</div></div><input type="checkbox" id="pw1" ${d.proto.webdav?"checked":""}></label>
-    <label class="srow" style="cursor:${smbAvail?"pointer":"default"}"><div><div class="t">SMB over Tailscale</div><div class="d">${smbAvail?"Only inside your Tailscale network. The Files app on iPhone and iPad uses this one."+(d.proto.smb?"":" Turning it on generates a new password."):esc(why)}</div></div><input type="checkbox" id="pw2" ${d.proto.smb?"checked":""} ${smbAvail||d.proto.smb?"":"disabled"}></label>
+    <label class="srow" style="cursor:pointer"><div><div class="t">WebDAV over HTTPS</div><div class="d">Through your domain. Built into Mac, Windows and Linux; also used to sign in from a browser.</div></div><input type="checkbox" id="pw1" ${d.proto.webdav?"checked":""}></label>
+    <label class="srow" style="cursor:${smbAvail?"pointer":"default"}"><div><div class="t">SMB</div><div class="d">${smbAvail?`The Files app on iPhone and iPad: <span class="mono">${esc(smbAddr())}</span>`:esc(why)}</div></div><input type="checkbox" id="pw2" ${d.proto.smb?"checked":""} ${smbAvail||d.proto.smb?"":"disabled"}></label>
+    <label class="field" id="pwf" style="display:none"><span>Password</span><input type="text" id="ppw" maxlength="128" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="Leave empty to generate a new one"><small>SMB needs the password: type this user's current one again (or a new one, 12 characters minimum).</small></label>
     <div class="err" id="perr"></div><div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">Save</button></div>`,m=>{
-    m.querySelector("#ok").onclick=async()=>{try{const r=await api("devices/protocols",{id:d.id,webdav:m.querySelector("#pw1").checked,smb:m.querySelector("#pw2").checked});closeModal();drawAccess();if(r.password)showPw(r.device,r.password);else toast("Connections saved")}catch(e){m.querySelector("#perr").textContent=e.message}}});
+    const sync=()=>{m.querySelector("#pwf").style.display=m.querySelector("#pw2").checked&&!d.smbPw?"":"none"};m.querySelector("#pw2").onchange=sync;sync();
+    m.querySelector("#ok").onclick=async()=>{try{const r=await api("devices/protocols",{id:d.id,webdav:m.querySelector("#pw1").checked,smb:m.querySelector("#pw2").checked,password:m.querySelector("#ppw").value||undefined});closeModal();drawAccess();if(r.password)showPw(r.device,r.password);else toast("Connections saved")}catch(e){m.querySelector("#perr").textContent=e.message}}});
 }
 async function addRule(){
   const p=await pickFolder("Choose a folder","Choose this folder");if(p==null)return;
@@ -565,7 +568,11 @@ async function settingsView(){
       <div class="srow"><div><div class="t"><span class="dot ok"></span>WebDAV over HTTPS</div><div class="d">Always on, through your domain. Built into Mac, Windows and Linux; apps on iPhone and Android.</div></div></div>
       <div class="srow"><div><div class="t" id="tst"><span class="dot"></span>Tailscale</div><div class="d" id="tsd">A private network between your devices and the NAS, with no open port. Needed for SMB, the only protocol the iPhone Files app speaks.</div></div><input type="checkbox" id="ts" ${tsOn()?"checked":""} aria-label="Use Tailscale"></div>
       ${tsOn()?`<div class="srow"><div><div class="t">Machine name</div><div class="d">How this NAS appears in your tailnet, and the SMB address: <span class="mono">smb://${esc(tsHost())}</span></div></div><input type="text" id="tsh" value="${esc(tsHost())}" maxlength="63" style="width:160px"></div>
-      <div class="srow"><div><div class="t" id="smt"><span class="dot"></span>SMB over Tailscale</div><div class="d" id="smd">SMB3 only, signed, served only inside your tailnet, for devices limited to a specific folder.</div></div><input type="checkbox" id="smbon" ${smbOn()?"checked":""} aria-label="SMB over Tailscale"></div>`:""}</div>
+      <div class="srow"><div><div class="t" id="smt"><span class="dot"></span>SMB over Tailscale</div><div class="d" id="smd">SMB3 only, signed, served only inside your tailnet, for devices limited to a specific folder.</div></div><input type="checkbox" id="smbon" ${tsSmb()?"checked":""} aria-label="SMB over Tailscale"></div>`:""}
+      <div class="srow"><div><div class="t" id="wnt"><span class="dot"></span>SMB from the Internet</div><div class="d" id="wnd">The Files app on iPhone and iPad from anywhere, with nothing to install. Needs one port forwarded on your router.</div></div><input type="checkbox" id="wan" ${wanOn()?"checked":""} aria-label="SMB from the Internet"></div>
+      ${wanOn()?`<div class="srow"><div><div class="t">Address</div><div class="d">A domain name pointing to your home (DNS only, not proxied), or leave empty to use your public IP.</div></div><input type="text" id="wnh" value="${esc(ME.settings.smbWan.host||"")}" placeholder="smb.example.com" maxlength="253" autocapitalize="off" spellcheck="false" style="width:180px"></div>
+      <div class="srow"><div><div class="t">Port on your router</div><div class="d">Keep 445 for the iPhone. Change it only if your provider does not give you that port.</div></div><input type="number" id="wnp" value="${+ME.settings.smbWan.port||445}" min="1" max="65535" style="width:90px"></div>
+      <div class="srow"><div class="d" id="wns" style="width:100%">Loading…</div></div>`:""}</div>
     <h2 style="margin-top:28px">Trash</h2><div class="box">
       <div class="srow"><div><div class="t">Keep deleted files</div><div class="d">For <input type="number" id="trd" value="${ME.settings.trashDays}" min="1" max="365" style="width:64px;height:28px"> days before permanent deletion.</div></div><input type="checkbox" id="tr" ${ME.settings.trash?"checked":""} aria-label="Enable trash"></div>
       <div class="srow"><div><div class="t">Trash contents</div><div class="d" id="tcount">…</div></div><button class="btn" id="topen">Open</button></div></div>
@@ -578,7 +585,7 @@ async function settingsView(){
   
   $("#vol").onchange=e=>saveSet({volume:e.target.value.trim()});
   $("#ts").onchange=async e=>{await saveSet({tailscale:{enabled:e.target.checked}});settingsView()};
-  const tsDraw=async()=>{if(!$("#tst"))return clearInterval(TST);let s;try{s=await api("tailscale/status")}catch(e){return}
+  const tsDraw=async()=>{if(!$("#tst"))return;let s;try{s=await api("tailscale/status")}catch(e){return}
     const dot=c=>`<span class="dot ${c}"></span>`;let c="",d="";
     if(s.state==="Missing"){c="warn";d=`The Tailscale helper is not running yet. Redeploy the Driveport project once with the latest <span class="mono">compose.yaml</span>: after that, this switch is all you need.`}
     else if(!s.enabled){d="Off. Turn it on, then sign in once to link this NAS to your Tailscale account."}
@@ -587,9 +594,29 @@ async function settingsView(){
     else{c="warn";d="Connecting…"}
     $("#tst").innerHTML=dot(c)+"Tailscale";$("#tsd").innerHTML=d;
     $("#tsun")?.addEventListener("click",()=>confirmBox("Unlink Tailscale?","This NAS leaves your tailnet and SMB stops. You can link it again later.","Unlink",async()=>{ME=await api("tailscale/unlink",{});settingsView()}));
-    if($("#smt")){const m=s.smb;let sc="",sd="";if(!smbOn())sd="Off.";else if(m&&m.running){sc="ok";sd=`Running. iPhone and iPad: Files → Connect to Server → <span class="mono">smb://${esc(tsHost())}</span>.`}else if(s.state==="Running"){sc="warn";sd="Starting…"}else sd="Waits for Tailscale.";
+    if($("#smt")){const m=s.smb;let sc="",sd="";if(!tsSmb())sd="Off.";else if(m&&m.running){sc="ok";sd=`Running. iPhone and iPad: Files → Connect to Server → <span class="mono">smb://${esc(tsHost())}</span>.`}else if(s.state==="Running"){sc="warn";sd="Starting…"}else sd="Waits for Tailscale.";
       $("#smt").innerHTML=dot(sc)+"SMB over Tailscale";$("#smd").innerHTML=sd+" SMB3 only, signed, only inside your tailnet, for devices limited to a specific folder."}};
-  tsDraw();clearInterval(TST);TST=setInterval(tsDraw,3000);
+  const wnDraw=async()=>{if(!$("#wnt"))return;let w;try{w=await api("smb/wan/status")}catch(e){return}
+    const dot=c=>`<span class="dot ${c}"></span>`;let c="",d="";
+    if(!w.present){c=w.enabled?"warn":"";d=`The SMB container is not running yet. Add the <span class="mono">smb-wan</span> service from the latest <span class="mono">compose.yaml</span> to your Driveport project and redeploy once: after that, this switch is all you need.`}
+    else if(!w.enabled)d="Off. The Files app on iPhone and iPad from anywhere, with nothing to install. Needs one port forwarded on your router.";
+    else if(w.running){c="ok";d=`Running on port ${w.localPort} of the NAS. SMB3, encryption required, 5 wrong passwords = address banned for 24 h.`}
+    else{c="warn";d="Starting…"}
+    $("#wnt").innerHTML=dot(c)+"SMB from the Internet";$("#wnd").innerHTML=d;
+    if(!$("#wns"))return;
+    const ok=x=>x?'<span class="dot ok"></span>':'<span class="dot warn"></span>',lan=w.lan||"the NAS IP";
+    const dns=w.host?(w.dns&&w.dns.ok?`${ok(1)}<span class="mono">${esc(w.host)}</span> points to <span class="mono">${esc(w.publicIp)}</span>.`:`${ok(0)}In your DNS (Cloudflare: grey cloud, DNS only), add an <b>A</b> record <span class="mono">${esc(w.host)}</span> → <span class="mono">${esc(w.publicIp||"your public IP")}</span>${w.dns&&w.dns.ips.length?` (it points to ${esc(w.dns.ips.join(", "))} now)`:""}.`):`${ok(1)}No domain: the address uses your public IP <span class="mono">${esc(w.publicIp||"?")}</span>.`;
+    $("#wns").innerHTML=`<ol class="steps" style="margin:0">
+      <li>On your router, forward <b>TCP port ${w.port}</b> to <span class="mono">${esc(lan)}</span> port <span class="mono">${w.localPort||4445}</span>. On a Freebox: Freebox OS → Settings → Port forwarding.</li>
+      <li>${dns}</li>
+      <li>On the iPhone: Files → ⋯ → <b>Connect to Server</b> → <span class="mono">${esc(w.addr)}</span>, with the user's login and password. Turn SMB on for that user in Users → Access → Connections.</li></ol>
+      ${w.bans.length?`<div style="margin-top:10px"><b>Banned addresses</b>${w.bans.map(b=>`<div class="pkrow"><span class="mono">${esc(b.ip)}</span> <span class="faint">· until ${esc(fdate(b.until).toLowerCase())}</span> <button class="btn small" data-unban="${esc(b.ip)}">Unban</button></div>`).join("")}</div>`:""}`;
+    $$("[data-unban]").forEach(b=>b.onclick=async()=>{await api("smb/wan/unban",{ip:b.dataset.unban});wnDraw()})};
+  const both=()=>{if(!$("#wnt"))return clearInterval(TST);tsDraw();wnDraw()};
+  both();clearInterval(TST);TST=setInterval(both,4000);
+  $("#wan").onchange=async e=>{await saveSet({smbWan:{enabled:e.target.checked}});settingsView()};
+  $("#wnh")?.addEventListener("change",async e=>{await saveSet({smbWan:{host:e.target.value.trim()}});wnDraw()});
+  $("#wnp")?.addEventListener("change",async e=>{await saveSet({smbWan:{port:+e.target.value}});wnDraw()});
   $("#tsh")?.addEventListener("change",e=>saveSet({tailscale:{host:e.target.value.trim()}}));
   $("#smbon")?.addEventListener("change",async e=>{await saveSet({smb:e.target.checked});settingsView()});
   $("#tr").onchange=e=>saveSet({trash:e.target.checked});

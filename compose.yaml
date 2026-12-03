@@ -79,3 +79,24 @@ services:
     cap_drop: [ALL]
     cap_add: [CHOWN, FOWNER, SETUID, SETGID, DAC_READ_SEARCH, NET_BIND_SERVICE]
     security_opt: ["no-new-privileges:true"]
+
+  # SMB from the Internet: idle until you turn it on in Settings > Connections, then forward one router port to it.
+  # Runs the script Driveport keeps in config/smb-wan, on the NAS network, port SMB_PORT (4445 by default).
+  # SMB3 with encryption required; addresses that keep failing to sign in are banned.
+  smb-wan:
+    image: alpine:3.20
+    container_name: driveport-smb-wan
+    network_mode: host
+    restart: unless-stopped
+    command: ["sh", "-c", "until [ -f /smb/entry.sh ]; do sleep 3; done; exec sh /smb/entry.sh"]
+    environment:
+      SMB_PORT: "${SMB_PORT:-4445}"
+      PUID: "${PUID:-}"
+      PGID: "${PGID:-}"
+    volumes:
+      - ./config/smb-wan:/smb:ro
+      - ./config/smb-wan-status:/status
+      - "${NAS_PATH:-/volume1}:/nas"
+    cap_drop: [ALL]
+    cap_add: [CHOWN, FOWNER, SETUID, SETGID, DAC_READ_SEARCH]
+    security_opt: ["no-new-privileges:true"]

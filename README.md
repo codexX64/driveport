@@ -9,7 +9,7 @@ Node.js, zero dependencies. Works on any NAS or server that runs Docker (UGREEN,
 - **One address for everything**: `https://your-domain` opens the web interface in a browser and is also the network drive (WebDAV) for Finder, File Explorer, Linux and WebDAV apps (`/dav/<drive name>` keeps working).
 - **Users and devices**: create a user (login, password, folder, access) and connect as many devices as you like with it. An assistant shows exactly what to type on each kind of device and tells you when it is connected; each user card shows which devices are online. The same login signs in to the web interface on a phone, limited to the user's folder.
 - **Passkeys**: sign in to the admin interface with Face ID, Touch ID or Windows Hello (WebAuthn), or with your password.
-- **Per-device access**: each device gets its own generated login and the most secure connection for its type (WebDAV over HTTPS, or SMB over Tailscale for iPhone and iPad), a folder (the whole NAS or any subfolder), read-only or read-write, and optional blocked subfolders. Revoke one device without touching the others.
+- **Per-device access**: each device gets its own generated login and the most secure connection for its type (WebDAV over HTTPS, or SMB for the iPhone and iPad Files app, over Tailscale or from the Internet), a folder (the whole NAS or any subfolder), read-only or read-write, and optional blocked subfolders. Revoke one device without touching the others.
 - **Folder restrictions**: read-only, hidden or read-write rules on any folder, enforced by the server.
 - **Security**: scrypt password hashing, passkeys, optional TOTP two-factor authentication, rate limiting, HttpOnly/SameSite=Strict cookies, no access outside the shared volume (symlinks included), system folders (`docker`, `lost+found`, `@…`, dot folders) never exposed, read-only container without privileges running as the NAS user.
 - **Signed updates**: one-click updates from GitHub releases, verified with an ed25519 signature, with automatic rollback if a version fails to start.
@@ -41,7 +41,7 @@ When you add a device, you pick its type and Driveport turns on the most secure 
 |---|---|
 | Mac, Windows, Linux | WebDAV over HTTPS (built into the system) |
 | Android | WebDAV over HTTPS, in a file manager app |
-| iPhone / iPad | SMB over Tailscale when it is on (the Files app only speaks SMB); otherwise WebDAV in an app |
+| iPhone / iPad | SMB in the Files app when SMB is on (from the Internet or over Tailscale); otherwise the web interface in Safari |
 
 ### SMB over Tailscale (optional)
 SMB is never exposed on your local network or the Internet: a Tailscale helper container joins your tailnet and a Samba container answers only on that interface. SMB3 only, signing required, one login per device. Both containers stay idle until you turn Tailscale on.
@@ -49,6 +49,14 @@ SMB is never exposed on your local network or the Internet: a Tailscale helper c
 1. In **Settings > Connections**, turn on **Tailscale**, then click **Sign in to Tailscale** to link the NAS to your account (once). In the Tailscale admin console, turn off key expiry for this machine.
 2. Turn on **SMB over Tailscale**.
 3. On the phone, install Tailscale, then connect the Files app to `smb://driveport` (or the machine name you chose).
+
+### SMB from the Internet (optional)
+For the Files app on iPhone and iPad with nothing to install. A Samba container on the NAS network answers on its own port (`SMB_PORT`, 4445 by default) only while the switch is on: SMB3 with encryption required, one login per user, and any address that gets the password wrong 5 times in 15 minutes is banned for 24 hours (the list is in Settings, with an Unban button). Exposing SMB to the Internet is a real risk: use long passwords and keep it off if you don't need it.
+
+1. Add the `smb-wan` service from `compose.yaml` to your project and redeploy once.
+2. In **Settings > Connections**, turn on **SMB from the Internet**. Optionally enter a domain name (an `A` record to your home IP, DNS only: the Cloudflare proxy does not carry SMB).
+3. On your router, forward TCP port 445 to the NAS on port 4445 (Settings shows the exact addresses). Some providers share one IPv4 address between customers and don't give you port 445: ask for a full IPv4 address, or pick another port (the iPhone may not accept it).
+4. Turn SMB on for the user (**Users > Access > Connections**), then on the iPhone: Files → ⋯ → **Connect to Server** → `smb://your-domain`.
 
 SMB is offered only to devices limited to a specific folder with no blocked subfolders or restrictions inside it, since Samba cannot enforce Driveport's per-folder rules. Deletions over SMB are permanent (they skip the Driveport trash).
 
@@ -84,6 +92,7 @@ The script creates a dedicated signing key on first use (`~/.ssh/driveport_relea
 - `app/updater.js`: signed updates from GitHub releases.
 - `app/release-key.pub`: public key that signs the releases.
 - `compose.yaml`, `.env.example`, `smb-entry.sh`, `tailscale-entry.sh`: container setup (Driveport, optional Cloudflare Tunnel, Tailscale and SMB helpers).
+- `app/smb-wan-entry.sh`: script of the SMB-from-the-Internet container (kept up to date by Driveport).
 - `app/smb.js`: Samba configuration written for the optional SMB container.
 - `app/passkey.js`: passkey (WebAuthn) registration and sign-in.
 - `release.sh`, `bundle.sh`: publish a release, build a NAS upload bundle.

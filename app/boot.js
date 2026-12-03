@@ -27,6 +27,8 @@ if (process.getuid && process.getuid() === 0) {
   if (!gid) gid = 100;
   const own = d => { try { fs.lchownSync(d, uid, gid); } catch { } try { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); e.isDirectory() && !e.isSymbolicLink() ? own(f) : (() => { try { fs.lchownSync(f, uid, gid); } catch { } })(); } } catch { } };
   try { fs.mkdirSync(CONF, { recursive: true }); } catch { }
+  // folders shared with the helper containers: created here so they belong to the NAS user, not to Docker's root
+  for (const d of ['smb', 'smb-status', 'smb-wan', 'smb-wan-status', 'tailscale-control', 'tailscale-status']) { try { fs.mkdirSync(path.join(CONF, d), { recursive: true }); } catch { } }
   own(CONF);
   try { process.setgroups([gid]); } catch { }
   process.setgid(gid); process.setuid(uid);

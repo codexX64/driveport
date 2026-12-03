@@ -32,6 +32,7 @@ let TRASHIDX = [];
 const readJSON = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
 Object.assign(S, readJSON(STATE_FILE, {}));
 S.settings = Object.assign({ trash: true, trashDays: 30, tailscale: { enabled: false, host: 'driveport' }, smb: true }, S.settings || {});
+S.settings.smbWan = Object.assign({ enabled: false, host: '', port: 445 }, S.settings.smbWan || {});
 SESS = readJSON(SESS_FILE, {});
 TRASHIDX = readJSON(TRASH_FILE, []);
 function writeAtomic(file, data) {
@@ -298,6 +299,40 @@ function trackClient(dev, req, kind) {
   c.last = now; c.ip = clientIP(req);
 }
 const ONLINE_MS = 120e3;
+// SMB sessions are not HTTP requests: the smb containers list them, one "Files app (SMB)" client per user
+function trackSmb(dev, ip, via) {
+  const now = Date.now(), id = sha256('smb|' + dev.id).slice(0, 12);
+  dev.clients = dev.clients || [];
+  let c = dev.clients.find(x => x.id === id);
+  if (!c) { c = { id, kind: 'smb', os: 'Files app (SMB)', first: now, last: 0 }; dev.clients.push(c); dev.clients.sort((a, b) => b.last - a.last); dev.clients.splice(20); act(dev.name, 'new device', `SMB (${via})`, 0); saveSoon(); }
+  if (now - c.last > 60e3) saveSoon();
+  c.last = now; c.ip = ip; dev.lastSeen = now; dev.lastIp = ip;
+}
+setInterval(() => {
+  try {
+    for (const x of SMB.smbSessions(CONF)) { const d = S.devices.find(d => d.login === x.user); if (d) trackSmb(d, x.ip, x.via); }
+    const f = SMB.smbWanFails(S, CONF);
+    for (const ip of f.banned) act('smb', 'address banned', `${ip} (5 failed SMB sign-ins)`, 0);
+    if (f.changed) save();
+  } catch (e) { console.error('[driveport] smb watch:', e.message); }
+}, 5000).unref();
+// public address of the NAS (for the SMB-from-the-Internet instructions), cached 10 minutes
+let PUB = { ip: '', t: 0 };
+function publicIp() {
+  if (Date.now() - PUB.t < 600e3) return Promise.resolve(PUB.ip);
+  return new Promise(ok => {
+    const r = require('https').get('https://1.1.1.1/cdn-cgi/trace', { timeout: 5000 }, res => {
+      let t = ''; res.on('data', c => { t += c; if (t.length > 4096) res.destroy(); });
+      res.on('end', () => { const m = /^ip=([0-9a-f:.]+)$/m.exec(t); PUB = { ip: m ? m[1] : '', t: Date.now() }; ok(PUB.ip); });
+    });
+    r.on('timeout', () => r.destroy()); r.on('error', () => { PUB = { ip: '', t: Date.now() - 540e3 }; ok(''); });
+  });
+}
+const smbAddr = () => {
+  const w = S.settings.smbWan;
+  if (SMB.smbWan(S)) { const h = w.host || PUB.ip || 'your-public-ip'; return `smb://${h.includes(':') ? '[' + h + ']' : h}${+w.port && +w.port !== 445 ? ':' + w.port : ''}`; }
+  return SMB.smbTs(S) ? `smb://${S.settings.tailscale.host || 'driveport'}` : '';
+};
 // a device's folder is its root: device paths <-> NAS paths
 const devBaseOf = dev => normRel((dev && dev.base) || '/');
 const devToNas = (dev, r) => { const b = devBaseOf(dev); r = normRel(r || '/'); return b === '/' ? r : (r === '/' ? b : b + r); };
@@ -326,10 +361,10 @@ function setCookie(req, res, tok, maxAge) {
   res.setHeader('Set-Cookie', `dp=${tok}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${isHttps(req) ? '; Secure' : ''}`);
 }
 const protoOf = d => d.proto || { webdav: true, smb: false };
-const pubDevice = d => { const el = SMB.smbEligible(S, d, smbHelpers()), now = Date.now(); const clients = (d.clients || []).map(c => ({ id: c.id, os: c.os, kind: c.kind, first: c.first, last: c.last, online: now - c.last < ONLINE_MS })); return { id: d.id, name: d.name, login: d.login, os: d.os || '', access: d.access, created: d.created, lastSeen: d.lastSeen || 0, lastIp: d.lastIp || '', base: d.base || '/', proto: protoOf(d), smbOk: el.ok, smbWhy: el.why || '', share: SMB.shareName(d.login), clients, online: clients.filter(c => c.online).length }; };
+const pubDevice = d => { const el = SMB.smbEligible(S, d, smbHelpers()), now = Date.now(); const clients = (d.clients || []).map(c => ({ id: c.id, os: c.os, kind: c.kind, first: c.first, last: c.last, online: now - c.last < ONLINE_MS })); return { id: d.id, name: d.name, login: d.login, os: d.os || '', access: d.access, created: d.created, lastSeen: d.lastSeen || 0, lastIp: d.lastIp || '', base: d.base || '/', proto: protoOf(d), smbOk: el.ok, smbWhy: el.why || '', smbPw: !!d.nt, share: SMB.shareName(d.login), clients, online: clients.filter(c => c.online).length }; };
 const OSES = ['ios', 'android', 'mac', 'windows', 'linux', 'autre'];
 // most secure connection that works natively on each kind of device
-const defaultProto = (os, d) => (os === 'ios' && SMB.smbOn(S) && SMB.smbEligible(S, d, smbHelpers()).ok) ? { webdav: false, smb: true } : { webdav: true, smb: false };
+const defaultProto = (os, d) => (os === 'ios' && SMB.smbOn(S) && SMB.smbEligible(S, d, smbHelpers()).ok) ? { webdav: true, smb: true } : { webdav: true, smb: false };
 async function devBase(v) {
   const rp = normRel(v || '/');
   if (rp === '/') return '/';
@@ -546,11 +581,15 @@ async function api(req, res, url) {
       const d = S.devices.find(x => x.id === b.id); if (!d) throw E(404, 'unknown device');
       const webdav = !!b.webdav, smb = !!b.smb;
       if (!webdav && !smb) throw E(400, 'keep at least one connection on');
-      if (smb && !SMB.smbOn(S)) throw E(400, 'turn on Tailscale and SMB in Settings first');
+      if (smb && !SMB.smbOn(S)) throw E(400, 'turn on SMB in Settings > Connections first');
       if (smb) { const el = SMB.smbEligible(S, d, smbHelpers()); if (!el.ok) throw E(400, 'SMB not available for this device: ' + el.why); }
       let pw = null;
       d.proto = { webdav, smb };
-      if (smb && !d.nt) { pw = genPassword(); d.pw = await hashPw(pw); d.nt = SMB.ntHash(pw); act(who, 'password regenerated', d.name); }
+      if (smb && !d.nt) {
+        // SMB needs the password itself (never stored): set it again, or generate a new one
+        if (b.password) { const np = checkNewPw(b.password); d.pw = await hashPw(np); d.nt = SMB.ntHash(np); act(who, 'password set', d.name); }
+        else { pw = genPassword(); d.pw = await hashPw(pw); d.nt = SMB.ntHash(pw); act(who, 'password regenerated', d.name); }
+      }
       if (!smb) delete d.nt;
       authCache.clear(); save(); act(who, 'connections changed', `${d.name} → ${[webdav && 'WebDAV', smb && 'SMB'].filter(Boolean).join(' + ')}`);
       return send(res, 200, { device: pubDevice(d), password: pw });
@@ -560,8 +599,16 @@ async function api(req, res, url) {
       d.clients = (d.clients || []).filter(c => c.id !== b.client); save();
       return send(res, 200, { device: pubDevice(d) });
     }
-    case '/smb/status': return send(res, 200, Object.assign({ enabled: SMB.smbOn(S), host: S.settings.tailscale.host }, SMB.smbStatus(CONF)));
-    case '/tailscale/status': return send(res, 200, Object.assign({ enabled: !!S.settings.tailscale.enabled, smb: SMB.smbOn(S) ? SMB.smbStatus(CONF) : null }, SMB.tailscaleStatus(CONF)));
+    case '/smb/status': return send(res, 200, Object.assign({ enabled: SMB.smbTs(S), host: S.settings.tailscale.host }, SMB.smbStatus(CONF)));
+    case '/tailscale/status': return send(res, 200, Object.assign({ enabled: !!S.settings.tailscale.enabled, smb: SMB.smbTs(S) ? SMB.smbStatus(CONF) : null }, SMB.tailscaleStatus(CONF)));
+    case '/smb/wan/status': {
+      const w = S.settings.smbWan, st = SMB.smbWanStatus(CONF), pub = await publicIp();
+      let dns = null;
+      if (w.host) { try { const ips = await require('dns').promises.resolve4(w.host); dns = { ips, ok: !!pub && ips.includes(pub) }; } catch { dns = { ips: [], ok: false }; } }
+      const bans = Object.entries(S.smbBans || {}).map(([ip, until]) => ({ ip, until })).sort((a, b) => b.until - a.until);
+      return send(res, 200, Object.assign({ enabled: SMB.smbWan(S), host: w.host, port: +w.port || 445, publicIp: pub, dns, bans, addr: smbAddr() }, st));
+    }
+    case '/smb/wan/unban': { if (S.smbBans) delete S.smbBans[String(b.ip || '')]; save(); act(who, 'address unbanned', String(b.ip || '').slice(0, 45)); return send(res, 200, { ok: true }); }
     case '/tailscale/unlink': S.settings.tailscale = Object.assign({}, S.settings.tailscale, { enabled: false, logout: Date.now() }); save(); act(who, 'Tailscale unlinked', '-'); return send(res, 200, meJSON(req, sess));
     case '/devices/delete': {
       const d = S.devices.find(x => x.id === b.id); if (!d) throw E(404, 'unknown device');
@@ -600,6 +647,13 @@ async function api(req, res, url) {
         S.settings.tailscale = t;
       }
       if (typeof b.smb === 'boolean') S.settings.smb = b.smb;
+      if (b.smbWan && typeof b.smbWan === 'object') {
+        const w = Object.assign({}, S.settings.smbWan);
+        if (typeof b.smbWan.enabled === 'boolean') { w.enabled = b.smbWan.enabled; act(who, 'SMB from the Internet', w.enabled ? 'on' : 'off'); }
+        if (b.smbWan.host !== undefined) { const h = String(b.smbWan.host).trim().toLowerCase().replace(/\.$/, ''); if (h && !/^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(h)) throw E(400, 'address: a domain name like smb.example.com, or leave empty'); w.host = h; }
+        if (b.smbWan.port !== undefined) { const n = +b.smbWan.port; if (!Number.isInteger(n) || n < 1 || n > 65535) throw E(400, 'port: 1 to 65535'); w.port = n; }
+        S.settings.smbWan = w;
+      }
       save(); return send(res, 200, meJSON(req, sess));
     }
     case '/password': {
@@ -658,7 +712,7 @@ function meJSON(req, sess) {
   return {
     user: S.owner.user, totp: !!S.owner.totp, root: S.root, rootName: S.volume, volume: S.volume,
     passkeys: (S.owner.passkeys || []).map(k => ({ id: k.id, name: k.name, created: k.created, used: k.used || 0 })),
-    settings: S.settings, version: VERSION, devices: S.devices.length, pending: 0,
+    settings: S.settings, version: VERSION, devices: S.devices.length, pending: 0, smbAddr: smbAddr(), smbOn: SMB.smbOn(S), smbWan: SMB.smbWan(S),
   };
 }
 
@@ -978,6 +1032,6 @@ const server = http.createServer(async (req, res) => {
   }
 });
 server.requestTimeout = 0; server.headersTimeout = 60e3; server.keepAliveTimeout = 65e3;
-SMB_READY = true; writeSmb();
+SMB_READY = true; writeSmb(); publicIp();
 server.listen(PORT, () => console.log(`[driveport] ${VERSION} ready on port ${PORT}, NAS=${NAS} CONFIG=${CONF}`));
 process.on('SIGTERM', () => { saveSess(); process.exit(0); });
