@@ -598,7 +598,7 @@ async function settingsView(){
       $("#smt").innerHTML=dot(sc)+"SMB over Tailscale";$("#smd").innerHTML=sd+" SMB3 only, signed, only inside your tailnet, for devices limited to a specific folder."}};
   const wnDraw=async()=>{if(!$("#wnt"))return;let w;try{w=await api("smb/wan/status")}catch(e){return}
     const dot=c=>`<span class="dot ${c}"></span>`;let c="",d="";
-    if(!w.present){c=w.enabled?"warn":"";d=`The SMB container is not running yet. Add the <span class="mono">smb-wan</span> service from the latest <span class="mono">compose.yaml</span> to your Driveport project and redeploy once: after that, this switch is all you need.`}
+    if(!w.present){c=w.enabled?"warn":"";d=w.enabled&&w.compose&&w.compose.ok?`<b>One last step:</b> in your NAS Docker app, open the <b>driveport</b> project and <b>redeploy</b> it (Driveport already added the SMB service to its compose file). After that, this switch is all you need.`:w.enabled&&w.compose&&!w.compose.ok?`${esc(w.compose.why)}. Add the <span class="mono">smb-wan</span> service from the latest <span class="mono">compose.yaml</span> to your Driveport project and redeploy once.`:w.enabled?"Preparing…":"Off. The Files app on iPhone and iPad from anywhere, with nothing to install. Turning it on adds a small SMB service to your Driveport project (one redeploy)."}
     else if(!w.enabled)d="Off. The Files app on iPhone and iPad from anywhere, with nothing to install. Needs one port forwarded on your router.";
     else if(w.running){c="ok";d=`Running on port ${w.localPort} of the NAS. SMB3, encryption required, 5 wrong passwords = address banned for 24 h.`}
     else{c="warn";d="Starting…"}

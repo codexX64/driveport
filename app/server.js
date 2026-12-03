@@ -7,6 +7,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { pipeline } = require('stream/promises');
 const SMB = require('./smb');
+const COMPOSE = require('./compose');
 const PK = require('./passkey');
 const PKS = PK.makeStore();
 
@@ -316,6 +317,14 @@ setInterval(() => {
     if (f.changed) save();
   } catch (e) { console.error('[driveport] smb watch:', e.message); }
 }, 5000).unref();
+// SMB from the Internet needs the smb-wan container: when it is missing, Driveport adds it to its own compose file
+let COMPOSE_ST = null;
+function ensureSmbWanService() {
+  if (!SMB.smbWan(S) || SMB.smbWanStatus(CONF).present) return;
+  try { COMPOSE_ST = COMPOSE.ensureSmbWan(NAS, CONF); if (COMPOSE_ST.changed) act('web', 'compose file updated', 'smb-wan service added', 0); }
+  catch (e) { COMPOSE_ST = { ok: false, why: e.code === 'EACCES' || e.code === 'EPERM' ? 'Driveport is not allowed to edit its compose file' : e.message }; }
+}
+setTimeout(ensureSmbWanService, 20e3).unref();
 // public address of the NAS (for the SMB-from-the-Internet instructions), cached 10 minutes
 let PUB = { ip: '', t: 0 };
 function publicIp() {
@@ -606,7 +615,7 @@ async function api(req, res, url) {
       let dns = null;
       if (w.host) { try { const ips = await require('dns').promises.resolve4(w.host); dns = { ips, ok: !!pub && ips.includes(pub) }; } catch { dns = { ips: [], ok: false }; } }
       const bans = Object.entries(S.smbBans || {}).map(([ip, until]) => ({ ip, until })).sort((a, b) => b.until - a.until);
-      return send(res, 200, Object.assign({ enabled: SMB.smbWan(S), host: w.host, port: +w.port || 445, publicIp: pub, dns, bans, addr: smbAddr() }, st));
+      return send(res, 200, Object.assign({ enabled: SMB.smbWan(S), host: w.host, port: +w.port || 445, publicIp: pub, dns, bans, addr: smbAddr(), compose: st.present ? null : COMPOSE_ST && { ok: COMPOSE_ST.ok, changed: !!COMPOSE_ST.file, why: COMPOSE_ST.why || '' } }, st));
     }
     case '/smb/wan/unban': { if (S.smbBans) delete S.smbBans[String(b.ip || '')]; save(); act(who, 'address unbanned', String(b.ip || '').slice(0, 45)); return send(res, 200, { ok: true }); }
     case '/tailscale/unlink': S.settings.tailscale = Object.assign({}, S.settings.tailscale, { enabled: false, logout: Date.now() }); save(); act(who, 'Tailscale unlinked', '-'); return send(res, 200, meJSON(req, sess));
@@ -649,7 +658,7 @@ async function api(req, res, url) {
       if (typeof b.smb === 'boolean') S.settings.smb = b.smb;
       if (b.smbWan && typeof b.smbWan === 'object') {
         const w = Object.assign({}, S.settings.smbWan);
-        if (typeof b.smbWan.enabled === 'boolean') { w.enabled = b.smbWan.enabled; act(who, 'SMB from the Internet', w.enabled ? 'on' : 'off'); }
+        if (typeof b.smbWan.enabled === 'boolean') { w.enabled = b.smbWan.enabled; act(who, 'SMB from the Internet', w.enabled ? 'on' : 'off'); if (w.enabled) setTimeout(ensureSmbWanService, 10); }
         if (b.smbWan.host !== undefined) { const h = String(b.smbWan.host).trim().toLowerCase().replace(/\.$/, ''); if (h && !/^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(h)) throw E(400, 'address: a domain name like smb.example.com, or leave empty'); w.host = h; }
         if (b.smbWan.port !== undefined) { const n = +b.smbWan.port; if (!Number.isInteger(n) || n < 1 || n > 65535) throw E(400, 'port: 1 to 65535'); w.port = n; }
         S.settings.smbWan = w;
